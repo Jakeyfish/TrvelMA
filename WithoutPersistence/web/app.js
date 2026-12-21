@@ -2,7 +2,7 @@ import { statementPDF } from "./statement-pdf.mjs?v=20261126-flight-beans-v1";
 import { localized } from "./localization.mjs?v=20261126-flight-beans-v1";
 const uiLanguage = () => normalizedLanguageCode((state.archiveMode ? state.archiveData?.user_settings?.[0]?.language_code : null) || state.settings?.language_code || readInterfaceLanguage());
 const ui = (key, ...args) => localized(key, uiLanguage(), ...args);
-import { flightDisplayName, flightStatusLabel, safeNavigationURL, telephoneNumber, tripTelephoneContacts, financialCategoryGroups, statementMoney, agencyStatementTrips, statementAgencyKey, buildAgencyStatement, pickupReminders, recognizePickup, matchPickupAgency, partsInZone, zonedISO, parseFlights, flightID, makeFlightSnapshot, readFlightSnapshot, routeMatches, lookupTripFlightCandidates, compareTrips, settlementPayload, flightDisplayTimes } from './parity.mjs?v=20261126-flight-beans-v1';
+import { isIntermediaryOrder, hasTripPartner, isPartnerStatementTrip, flightDisplayName, flightStatusLabel, safeNavigationURL, telephoneNumber, tripTelephoneContacts, financialCategoryGroups, statementMoney, agencyStatementTrips, statementAgencyKey, buildAgencyStatement, pickupReminders, recognizePickup, matchPickupAgency, partsInZone, zonedISO, parseFlights, flightID, makeFlightSnapshot, readFlightSnapshot, routeMatches, lookupTripFlightCandidates, compareTrips, settlementPayload, flightDisplayTimes } from './parity.mjs?v=20261126-flight-beans-v1';
 let airportCrosswalk = [];
 const airportCrosswalkReady = fetch('./assets/airport-crosswalk.json').then(r => { if (!r.ok) throw Error('机场对照表不可用'); return r.json(); }).then(data => { airportCrosswalk = data.airports; }).catch(() => {});
 const SUPABASE_URL = "https://lbdfqzeiweqbsklklcqr.supabase.co";
@@ -89,7 +89,7 @@ const pageNames = {
   trips: ["行程", "管理接载安排、状态和结算"],
   customers: ["客户", "管理客户资料和出行记录"],
   businessCard: ["名片", "管理名片头像、样式和二维码"],
-  agencies: ["旅行社", "管理合作旅行社资料"],
+  agencies: ["合作方", "管理合作方资料"],
   wallet: ["财务", "查看收入、费用和净收入"],
   settings: ["设置", "账户偏好和本位币"],
 };
@@ -963,7 +963,7 @@ function serviceSymbol(type, context = "list") {
 
 const navItems = [
   ["home", "house.fill", "总览"], ["trips", "books.vertical", "行程"], ["customers", "person.crop.rectangle.badge.plus.fill", "客户"],
-  ["businessCard", "person.text.rectangle.fill", "名片"], ["agencies", "building.2.fill", "旅行社"], ["wallet", "wallet.bifold.fill", "财务"], ["settings", "gearshape.fill", "设置"],
+  ["businessCard", "person.text.rectangle.fill", "名片"], ["agencies", "building.2.fill", "合作方"], ["wallet", "wallet.bifold.fill", "财务"], ["settings", "gearshape.fill", "设置"],
 ];
 
 async function loadExpiredArchive() {
@@ -1049,7 +1049,7 @@ function bindExpiredDeviceRecovery() {
 function renderExpiredArchive() {
   const data = state.archiveData;
   if (!data) return;
-  const sections = [['trips','行程'],['customers','客户'],['travel_agencies','旅行社'],['trip_expenses','费用明细'],['customer_contacts','联系方式'],['customer_addresses','客户地址'],['trip_stops','停靠点'],['user_settings','设置与名片资料']];
+  const sections = [['trips','行程'],['customers','客户'],['travel_agencies','合作方'],['trip_expenses','费用明细'],['customer_contacts','联系方式'],['customer_addresses','客户地址'],['trip_stops','停靠点'],['user_settings','设置与名片资料']];
   document.getElementById('app').innerHTML = `<main class="expired-archive"><section class="panel"><h1>${escapeHTML(ui('账号已到期 · 资料只读'))}</h1><p>${escapeHTML(ui('已有资料仍可查看和导出。新增、编辑、结算、航班刷新和同步已暂停。'))}</p><p>${escapeHTML(ui('导出的 JSON 文件包含个人及业务资料，请妥善保管。'))}</p><button class="button primary" data-action="export-expired-archive">${escapeHTML(ui('导出全部资料'))}</button> <button class="button" data-action="retry-expired-archive">${escapeHTML(ui('重新检查授权'))}</button> <button class="button" data-action="signout">${escapeHTML(ui('退出登录'))}</button> <button class="button danger" data-action="delete-cloud-account">${escapeHTML(ui('删除云端账号'))}</button></section><section class="panel" id="expired-device-recovery" ${state.user?.id === "86361373-d4ba-4fc6-8f38-420367b6484e" ? "" : "hidden"}>
     <button type="button" class="button">${escapeHTML(ui("恢复只读设备"))}</button>
     <form method="post" hidden>
@@ -1274,11 +1274,11 @@ function toggleTripAmounts(tripID) {
 
 function tripAgencyBadge(trip) {
   const name = String(trip.travel_agency_name || "").trim();
-  if (trip.order_source !== "旅行社订单" || !name) return "";
+  if (!hasTripPartner(trip.order_source) || !name) return "";
   const initial = typeof Intl.Segmenter === "function"
     ? new Intl.Segmenter().segment(name)[Symbol.iterator]().next().value.segment
     : Array.from(name)[0];
-  return `<span class="trip-agency-badge" title="${escapeHTML(name)}" aria-label="${escapeHTML(name)}">${escapeHTML(initial)}</span>`;
+  return `<span class="trip-agency-badge" title="${escapeHTML(name)}" aria-label="${escapeHTML(name)}">${escapeHTML(isIntermediaryOrder(trip.order_source) ? "介" : initial)}</span>`;
 }
 
 function renderTripCard(trip, { readOnly = false } = {}) {
@@ -1388,7 +1388,7 @@ function openTripDetail(trip) {
   const expenses = (trip.expenses || []).map(item => '<div class="finance-row"><span>' + escapeHTML(item.title) + (item.is_addition ? ' ＋' : ' −') + '</span><strong>' + currency(item.amount) + '</strong></div>').join("");
   const actions = '<button class="button small" data-action="copy-trip" data-id="' + trip.id + '">复制行程</button>' + (pending ? '<button class="button small" data-action="edit-trip" data-id="' + trip.id + '">编辑</button><button class="button small complete-action" data-action="toggle-complete" data-id="' + trip.id + '">已完成</button><button class="button small danger" data-action="cancel-trip" data-id="' + trip.id + '">取消行程</button><button class="button small danger" data-action="delete-trip" data-id="' + trip.id + '">删除</button>' : trip.is_cancelled ? '<button class="button small" data-action="restore-trip" data-id="' + trip.id + '">恢复行程</button>' : trip.is_completed ? '<button class="button small" data-action="restore-trip" data-id="' + trip.id + '">恢复待执行</button>' : '') + (!trip.is_paid ? '<button class="button small settle-action" data-action="toggle-paid" data-id="' + trip.id + '">财务结算</button>' : "");
   showModal("行程详情", '<div class="detail-summary"><div><strong>' + escapeHTML(trip.customer_name || "未填写客户") + '</strong><small>' + dateOnly(trip.appointment_date) + ' · ' + timeOnly(trip.appointment_time) + ' · ' + escapeHTML(trip.service_type || "接机") + '</small></div><strong>' + currency(trip.price) + '</strong></div>' +
-    '<div class="detail-columns"><div class="detail-column">' + detailSection("行程信息", "", fields + (trip.order_source === '旅行社订单' ? `<div class="detail-grid"><div><small>旅行社订单号</small><strong>${escapeHTML(trip.travel_agency_order_number || '—')}</strong></div><div><small>旅行社</small><strong>${escapeHTML(trip.travel_agency_name || '—')} · ${escapeHTML(trip.travel_agency_code || '—')}</strong></div></div>` : '')) + '</div><div class="detail-column">' + flight +
+    '<div class="detail-columns"><div class="detail-column">' + detailSection("行程信息", "", fields + (isIntermediaryOrder(trip.order_source) ? `<div class="detail-grid"><div><small>中介</small><strong>${escapeHTML(trip.travel_agency_name || "—")}</strong></div><div><small>结算方式</small><strong>${escapeHTML(ui(trip.order_source))}</strong></div></div>` : trip.order_source === '旅行社订单' ? `<div class="detail-grid"><div><small>旅行社订单号</small><strong>${escapeHTML(trip.travel_agency_order_number || '—')}</strong></div><div><small>旅行社</small><strong>${escapeHTML(trip.travel_agency_name || '—')} · ${escapeHTML(trip.travel_agency_code || '—')}</strong></div></div>` : '')) + '</div><div class="detail-column">' + flight +
     detailSection("财务结算", "", '<div class="detail-grid"><div><small>行程费用</small><strong>' + currency(trip.price) + '</strong></div><div><small>小费</small><strong>' + currency(trip.tip) + '</strong></div><div><small>净收入</small><strong>' + currency(netIncome(trip)) + '</strong></div></div>' + expenses) +
     '</div></div>' + (trip.memo ? '<p class="trip-memo">' + escapeHTML(trip.memo) + '</p>' : '') + '<div class="detail-actions">' + actions + '</div>', "editor-modal detail-modal");
 }
@@ -1408,8 +1408,8 @@ function renderCustomers() {
 function renderAgencies() {
   const query = state.search.trim().toLocaleLowerCase();
   const agencies = state.agencies.filter(agency => !query || [agency.agency_code, agency.name, agency.contact_person, agency.phone].join(" ").toLocaleLowerCase().includes(query));
-  return `<div class="page-tools"><input class="search-input" data-search="agencies" value="${escapeHTML(state.search)}" placeholder="搜索旅行社名称或代码…"><button class="button primary" data-action="new-agency">＋ 新增旅行社</button></div>
-    ${agencies.length ? `<div class="agency-grid">${agencies.map(agency => `<article class="agency-card"><div class="customer-id"><div class="customer-initial">${appIcon("building.2.fill")}</div><div class="customer-info"><strong>${escapeHTML(agency.name)}</strong><small>代码：${escapeHTML(agency.agency_code)}<br>${escapeHTML(agency.contact_person || "暂无联系人")} ${escapeHTML(agency.phone || "")}</small></div></div><div class="trip-meta"><button class="button small" data-action="edit-agency" data-id="${agency.id}">编辑</button><button class="button small danger" data-action="delete-agency" data-id="${agency.id}">删除</button></div></article>`).join("")}</div>` : emptyState("还没有合作旅行社", "新增旅行社资料后可以在行程中选择。", "agency")}`;
+  return `<div class="page-tools"><input class="search-input" data-search="agencies" value="${escapeHTML(state.search)}" placeholder="搜索合作方名称或代码…"><button class="button primary" data-action="new-agency">＋ 新增合作方</button></div>
+    ${agencies.length ? `<div class="agency-grid">${agencies.map(agency => `<article class="agency-card"><div class="customer-id"><div class="customer-initial">${appIcon("building.2.fill")}</div><div class="customer-info"><strong>${escapeHTML(agency.name)}</strong><small>${agency.partner_kind === "intermediary" ? "中介" : "旅行社 · " + escapeHTML(agency.agency_code)}<br>${escapeHTML(agency.contact_person || "暂无联系人")} ${escapeHTML(agency.phone || "")}</small></div></div><div class="trip-meta"><button class="button small" data-action="edit-agency" data-id="${agency.id}">编辑</button><button class="button small danger" data-action="delete-agency" data-id="${agency.id}">删除</button></div></article>`).join("")}</div>` : emptyState("还没有合作方", "新增合作方资料后可以在行程中选择。", "agency")}`;
 }
 
 function shiftFinanceAnchor(value, period, amount) {
@@ -1499,11 +1499,11 @@ function statementEntryDate(value) {
 }
 function renderAgencyStatementEntry() {
   if (statementOwner !== state.user?.id) { statementOwner = state.user?.id; statementAgency = ""; statementSelection.clear(); statementSnapshot = null; }
-  const eligible = state.trips.filter(t => t.order_source === '旅行社订单' && !t.is_paid && !t.is_cancelled);
+  const eligible = state.trips.filter(isPartnerStatementTrip);
   const agencies = [...new Map(eligible.map(t => [statementAgencyKey(t), t])).entries()].sort(([a],[b]) => a.localeCompare(b));
   const trips = agencyStatementTrips(state.trips, statementAgency);
   statementSelection = new Set([...statementSelection].filter(id => trips.some(t => t.id === id)));
-  return `<section class="panel statement-entry"><div class="statement-entry-heading"><div><h2>${appIcon("list.bullet.rectangle")} ${escapeHTML(ui('对账单'))}</h2><p>${escapeHTML(ui('按旅行社核对未结算行程'))}</p></div></div><label class="statement-agency-field"><span>${escapeHTML(ui('旅行社'))}</span><select id="statementAgency"><option value="">${escapeHTML(ui('请选择旅行社'))}</option>${agencies.map(([key,t]) => `<option value="${escapeHTML(key)}" ${key === statementAgency ? 'selected' : ''}>${escapeHTML(t.travel_agency_name)} · ${escapeHTML(t.travel_agency_code)}</option>`).join('')}</select></label>${statementAgency ? `<div class="statement-selection-bar"><span>${escapeHTML(ui('%ld 条未结算行程', trips.length))} <small>${escapeHTML(ui('已选 %ld 条', statementSelection.size))}</small></span><div class="statement-selection-actions"><button class="button small quiet" data-action="statement-all">${escapeHTML(ui('全选'))}</button><button class="button small quiet" data-action="statement-none">${escapeHTML(ui('清空'))}</button></div></div><div class="statement-choices">${trips.map(t => `<label class="statement-choice ${statementSelection.has(t.id) ? 'is-selected' : ''}"><span class="statement-choice-content"><strong>${escapeHTML(t.customer_name || ui('未填写客人'))}</strong><small>${escapeHTML(statementEntryDate(t.appointment_date))} · ${timeOnly(t.appointment_time)}</small><small class="statement-order">${escapeHTML(ui('订单号'))} ${escapeHTML(t.travel_agency_order_number || ui('未填写'))}</small></span><input type="checkbox" aria-label="${escapeHTML(ui('选择 %@', t.customer_name || ui('行程')))}" data-statement-trip="${escapeHTML(t.id)}" ${statementSelection.has(t.id) ? 'checked' : ''}></label>`).join('') || `<p class="empty-hint">${escapeHTML(ui('暂无未结算行程'))}</p>`}</div><div class="statement-entry-footer"><p>${escapeHTML(ui('仅生成对账单，不改变结算状态'))}</p><button class="button primary" data-action="statement-preview" ${statementSelection.size ? '' : 'disabled'}>${escapeHTML(ui('对账单（%ld 条）', statementSelection.size))}</button></div>` : `<p class="empty-hint">${escapeHTML(ui('选择旅行社后，勾选需要对账的行程。'))}</p>`}</section>`;
+  return `<section class="panel statement-entry"><div class="statement-entry-heading"><div><h2>${appIcon("list.bullet.rectangle")} ${escapeHTML(ui('对账单'))}</h2><p>${escapeHTML(ui('按合作方核对未结算行程'))}</p></div></div><label class="statement-agency-field"><span>${escapeHTML(ui('合作方'))}</span><select id="statementAgency"><option value="">${escapeHTML(ui('请选择合作方'))}</option>${agencies.map(([key,t]) => `<option value="${escapeHTML(key)}" ${key === statementAgency ? 'selected' : ''}>${escapeHTML(t.travel_agency_name)} · ${escapeHTML(t.travel_agency_code)}</option>`).join('')}</select></label>${statementAgency ? `<div class="statement-selection-bar"><span>${escapeHTML(ui('%ld 条未结算行程', trips.length))} <small>${escapeHTML(ui('已选 %ld 条', statementSelection.size))}</small></span><div class="statement-selection-actions"><button class="button small quiet" data-action="statement-all">${escapeHTML(ui('全选'))}</button><button class="button small quiet" data-action="statement-none">${escapeHTML(ui('清空'))}</button></div></div><div class="statement-choices">${trips.map(t => `<label class="statement-choice ${statementSelection.has(t.id) ? 'is-selected' : ''}"><span class="statement-choice-content"><strong>${escapeHTML(t.customer_name || ui('未填写客人'))}</strong><small>${escapeHTML(statementEntryDate(t.appointment_date))} · ${timeOnly(t.appointment_time)}</small><small class="statement-order">${escapeHTML(ui('订单号'))} ${escapeHTML(t.travel_agency_order_number || ui('未填写'))}</small></span><input type="checkbox" aria-label="${escapeHTML(ui('选择 %@', t.customer_name || ui('行程')))}" data-statement-trip="${escapeHTML(t.id)}" ${statementSelection.has(t.id) ? 'checked' : ''}></label>`).join('') || `<p class="empty-hint">${escapeHTML(ui('暂无未结算行程'))}</p>`}</div><div class="statement-entry-footer"><p>${escapeHTML(ui('仅生成对账单，不改变结算状态'))}</p><button class="button primary" data-action="statement-preview" ${statementSelection.size ? '' : 'disabled'}>${escapeHTML(ui('对账单（%ld 条）', statementSelection.size))}</button></div>` : `<p class="empty-hint">${escapeHTML(ui('选择旅行社后，勾选需要对账的行程。'))}</p>`}</section>`;
 
 }
 function openAgencyStatement() {
@@ -1578,7 +1578,7 @@ function exportAgencyStatement() {
   const safe = value => { const v = String(value ?? ''); return /^[=+@\-\t\r]/.test(v) ? "'" + v : v; };
   const csv = [[r.title],r.headers,...r.rows,...Object.entries(r.totals).map(([c,n]) => ['合计',statementMoney(n,c)])].map(row => row.map(v => '"' + safe(v).replaceAll('"','""') + '"').join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'}));
-  const link = document.createElement('a'); link.href=url; link.download='旅行社对账单.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+  const link = document.createElement('a'); link.href=url; link.download='合作方对账单.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
 }
 
 function openFinanceSnapshots(start, end) {
@@ -2092,12 +2092,19 @@ function serviceTypePicker(value = "接机") {
 }
 
 function orderSourcePicker(value = "普通客户", code = "", name = "", orderNumber = "") {
-  const agencyOrder = value === "旅行社订单";
-  return `<fieldset class="field span-2 order-source-field"><legend>订单来源</legend><div class="order-source-picker">
-    <label class="order-source-option ${agencyOrder ? "" : "selected"}"><input type="radio" name="order_source" value="普通客户" ${agencyOrder ? "" : "checked"}><span class="order-source-icon">${appIcon("person.fill")}</span><span><strong>普通客户</strong><small>熟客、散客或临时客人</small></span><span class="order-source-check">${appIcon("checkmark")}</span></label>
-    <label class="order-source-option ${agencyOrder ? "selected" : ""}"><input type="radio" name="order_source" value="旅行社订单" ${agencyOrder ? "checked" : ""}><span class="order-source-icon">${appIcon("building.2.fill")}</span><span><strong>旅行社订单</strong><small>旅行社、地接或平台派单</small></span><span class="order-source-check">${appIcon("checkmark")}</span></label>
-  </div><div class="agency-info-fields ${agencyOrder ? "" : "hidden"}"><div class="agency-selected-summary"><div><small>旅行社代码</small><strong data-agency-code-label>${escapeHTML(code || "尚未选择")}</strong></div><div><small>旅行社名称</small><strong data-agency-name-label>${escapeHTML(name || "点击选择旅行社")}</strong></div><button type="button" class="button small" data-action="pick-agency">选择</button></div>${formField("旅行社订单号", "travel_agency_order_number", orderNumber)}<input type="hidden" name="travel_agency_code" value="${escapeHTML(code)}"><input type="hidden" name="travel_agency_name" value="${escapeHTML(name)}"></div>
-  </fieldset>`;
+  const options = [
+    ["普通客户", "person.fill"],
+    ["旅行社订单", "building.2.fill"],
+    ["中介结算", "person.2", "中介跟你结算"],
+    ["客人直付", "person.fill", "客人直接付你"],
+  ];
+  return `<fieldset class="field span-2 order-source-field"><legend>订单来源与结算方式</legend><div class="order-source-picker">
+    ${options.map(([source, icon, title = source]) => `<label class="order-source-option ${value === source ? "selected" : ""}"><input type="radio" name="order_source" value="${source}" ${value === source ? "checked" : ""}><span class="order-source-icon">${appIcon(icon)}</span><strong>${escapeHTML(ui(title))}</strong><span class="order-source-check">${appIcon("checkmark")}</span></label>`).join("")}
+  </div><div class="agency-info-fields ${hasTripPartner(value) ? "" : "hidden"}">
+    <div class="agency-selected-summary"><div><small>合作方</small><strong data-agency-name-label>${escapeHTML(name || "点击选择合作方")}</strong></div><button type="button" class="button small" data-action="pick-agency">选择</button></div>
+    <div data-agency-order-field class="${value === "旅行社订单" ? "" : "hidden"}">${formField("旅行社订单号", "travel_agency_order_number", orderNumber)}</div>
+    <input type="hidden" name="travel_agency_code" value="${escapeHTML(code)}"><input type="hidden" name="travel_agency_name" value="${escapeHTML(name)}">
+  </div></fieldset>`;
 }
 
 function customerCategoryPicker(value = 1, code = "", name = "") {
@@ -2163,7 +2170,10 @@ function openAddressPicker(form, target) {
 }
 
 function openAgencyPicker(formID = "tripForm") {
-  pickerOverlay("选择旅行社", state.agencies.map(agency => `<button type="button" class="picker-row" data-action="select-agency" data-form="${formID}" data-code="${escapeHTML(agency.agency_code)}" data-name="${escapeHTML(agency.name)}"><span class="picker-row-icon">${appIcon("building.2.fill")}</span><span><strong>${escapeHTML(agency.name)}</strong><small>${escapeHTML(agency.agency_code)}${agency.contact_person ? ` · ${escapeHTML(agency.contact_person)}` : ""}</small></span></button>`).join(""));
+  const source = document.getElementById(formID)?.elements.order_source?.value;
+  const intermediary = isIntermediaryOrder(source);
+  const candidates = state.agencies.filter(agency => (agency.partner_kind === "intermediary") === intermediary);
+  pickerOverlay(intermediary ? "选择中介" : "选择旅行社", candidates.map(agency => `<button type="button" class="picker-row" data-action="select-agency" data-form="${formID}" data-code="${escapeHTML(agency.agency_code)}" data-name="${escapeHTML(agency.name)}"><span class="picker-row-icon">${appIcon("building.2.fill")}</span><span><strong>${escapeHTML(agency.name)}</strong><small>${escapeHTML(agency.agency_code)}${agency.contact_person ? ` · ${escapeHTML(agency.contact_person)}` : ""}</small></span></button>`).join(""));
 }
 
 function tripCustomerField(customerID = "", customerName = "") {
@@ -2294,7 +2304,7 @@ function previewPickup(form) {
   const order=recognizePickup(form.elements.smart_order_text.value);
   const agency=matchPickupAgency(state.agencies);
   state.pickupPreview={order,agency,form,ownerID:state.user?.id};
-  pickerOverlay('核对识别结果',`<div class="form-section"><p>旅行社订单号：${escapeHTML(order.number)}</p><p>接客：${escapeHTML(order.date)} ${order.time}（洛杉矶时间）${order.inferredYear?' · 已推断年份':''}</p><p>航班：${order.flight} · ${order.airport}</p><p>联系人：${escapeHTML(order.contact)} · ${escapeHTML(order.phone)}</p><p>${escapeHTML(order.passengers)} 人 · ${escapeHTML(order.luggage)} 件行李</p><p>${escapeHTML(order.destination)}</p><p>旅行社：${escapeHTML(agency?.name||'途风（请手动选择合作旅行社）')} · ${escapeHTML(agency?.agency_code||'尚未匹配')}</p><p>${order.reminders.length===2?'将开启两条未来提醒':'接客时间太近或已过，请手动设置提醒'}</p><button type="button" class="button primary" data-action="apply-pickup">填入行程</button></div>`);
+  pickerOverlay('核对识别结果',`<div class="form-section"><p>旅行社订单号：${escapeHTML(order.number)}</p><p>接客：${escapeHTML(order.date)} ${order.time}（洛杉矶时间）${order.inferredYear?' · 已推断年份':''}</p><p>航班：${order.flight} · ${order.airport}</p><p>联系人：${escapeHTML(order.contact)} · ${escapeHTML(order.phone)}</p><p>${escapeHTML(order.passengers)} 人 · ${escapeHTML(order.luggage)} 件行李</p><p>${escapeHTML(order.destination)}</p><p>旅行社：${escapeHTML(agency?.name||'途风（请手动选择合作方）')} · ${escapeHTML(agency?.agency_code||'尚未匹配')}</p><p>${order.reminders.length===2?'将开启两条未来提醒':'接客时间太近或已过，请手动设置提醒'}</p><button type="button" class="button primary" data-action="apply-pickup">填入行程</button></div>`);
 }
 function applyPickup() {
   const preview=state.pickupPreview;
@@ -2307,7 +2317,7 @@ function applyPickup() {
   for(const [key,value] of Object.entries({travel_agency_order_number:o.number,travel_agency_name:agency?.name||'途风',travel_agency_code:agency?.agency_code||'',appointment_date:o.date,appointment_time:o.time,flight_date:o.date,flight_info:o.flight,location_start:o.airport,location_end:o.destination,customer_name:o.contact,customer_contact:o.phone,customer_id:'',flight_selection_snapshot:'null',flight_departure_time:'',flight_estimated_arrival_time:o.time,flight_arrival_terminal:'',flight_baggage_carousel:''}))set(key,value);
   if(o.passengers)set('customer_count',o.passengers);if(o.luggage)set('customer_stuff',o.luggage);
   form.querySelector('[data-trip-customer-label]').textContent='选择或搜索客户';
-  form.querySelector('[data-agency-code-label]').textContent=agency?.agency_code||'尚未选择';form.querySelector('[data-agency-name-label]').textContent=agency?.name||'途风（请选择）';
+  form.querySelector('[data-agency-name-label]').textContent=agency?.name||'途风（请选择）';
   form.dataset.timeZone='America/Los_Angeles';
   form.elements.reminder_enabled.checked=o.reminders.length===2;form.elements.has_second_reminder.checked=o.reminders.length===2;
   form.querySelector('.reminder-fields').classList.toggle('hidden',o.reminders.length!==2);form.querySelector('.second-reminder-fields').classList.toggle('hidden',o.reminders.length!==2);
@@ -2386,7 +2396,7 @@ function renderSettlementModal(trip) {
     <div class="settlement-trip-summary"><span class="form-emblem">＄</span><div><strong>${escapeHTML(trip.customer_name || "未填写客户")}</strong><p>${escapeHTML(trip.service_type || "行程")} · ${dateOnly(trip.appointment_date)} ${timeOnly(trip.appointment_time)}</p><small>${escapeHTML(route)}</small></div></div>
     ${formSection("财务信息", "净收入按行程费用 + 小费 ± 费用明细自动汇总", `<div class="field"><label for="settlement-price">行程费用</label><input id="settlement-price" name="price" type="number" min="0" step="0.01" value="${escapeHTML(draft.price)}" required></div><div class="field"><label for="settlement-tip">小费</label><input id="settlement-tip" name="tip" type="number" min="0" step="0.01" value="${escapeHTML(draft.tip)}" required></div>`)}
     </div><div class="editor-column">
-    <section class="form-section"><div class="form-section-title"><div><h3>费用明细</h3><p>例如居间费、高速通行费或其他调整</p></div><button type="button" class="button small" data-action="add-expense">${appIcon("plus")} 添加费用</button></div><div class="settlement-expense-list">${expenseFields || `<p class="settlement-empty">暂无费用明细，可按需添加。</p>`}</div></section>
+    <section class="form-section"><div class="form-section-title"><div><h3>费用明细</h3><p>例如介绍费、高速通行费或其他调整</p></div><button type="button" class="button small" data-action="add-expense">${appIcon("plus")} 添加费用</button>${trip.order_source === "客人直付" && !draft.expenses.some(item => item.title === "介绍费" && !item.is_addition) ? '<button type="button" class="button small" data-action="add-expense" data-referral="true">添加介绍费</button>' : ""}</div><div class="settlement-expense-list">${expenseFields || `<p class="settlement-empty">暂无费用明细，可按需添加。</p>`}</div></section>
     </div></div><div class="settlement-net"><span>净收入</span><strong id="settlement-net-value">${currency(total)}</strong></div>
     <div class="form-actions"><button type="button" class="button" data-action="close-modal">取消</button><button type="submit" class="button" data-settlement-mode="save">${escapeHTML(ui("仅保存"))}</button><button type="submit" class="button primary" data-settlement-mode="settle">${escapeHTML(ui("结算"))}</button></div></form>`, "editor-modal settlement-modal workspace-editor");
 }
@@ -2444,12 +2454,14 @@ function customerAddressField(item = {}, index = 0) {
 }
 
 function openAgencyForm(agency = null) {
-  showModal(agency ? "编辑旅行社" : "新增旅行社", `<form id="agencyForm" class="agency-editor-form" data-id="${agency?.id || ""}"><div class="form-grid">
-    ${formField("旅行社代码 · 必填", "agency_code", agency?.agency_code || "", "text", { required: true })}
-    ${formField("旅行社名称 · 必填", "name", agency?.name || "", "text", { required: true })}
+  showModal(agency ? "编辑合作方" : "新增合作方", `<form id="agencyForm" class="agency-editor-form" data-id="${agency?.id || ""}"><div class="form-grid">
+    <label class="field">合作方类型<select name="partner_kind" ${agency ? "disabled" : ""}><option value="agency">旅行社</option><option value="intermediary" ${agency?.partner_kind === "intermediary" ? "selected" : ""}>中介</option></select></label>
+    <div data-partner-agency-only class="${agency?.partner_kind === "intermediary" ? "hidden" : ""}">${formField("旅行社代码", "agency_code", agency?.partner_kind === "intermediary" ? "" : agency?.agency_code || "")}</div>
+    ${formField("合作方名称 · 必填", "name", agency?.name || "", "text", { required: true })}
     ${formField("联系人", "contact_person", agency?.contact_person || "")}
     ${formField("联系电话", "phone", agency?.phone || "", "tel")}
-    ${formField("办公地址", "office_address", agency?.office_address || "", "text", { span: true })}
+    <div data-partner-agency-only class="${agency?.partner_kind === "intermediary" ? "hidden" : ""}">${formField("办公地址", "office_address", agency?.office_address || "", "text", { span: true })}</div>
+    ${formField("备注", "partner_notes", agency?.partner_notes || "", "text", { span: true })}
   </div>${modalActions()}</form>`, "editor-modal agency-editor-modal");
 }
 
@@ -2777,8 +2789,12 @@ async function submitAgency(form) {
   const id = form.dataset.id || crypto.randomUUID();
   const existing = state.agencies.find(agency => agency.id === id);
   const now = new Date().toISOString();
+  const kind = existing?.partner_kind || data.partner_kind || "agency";
+  const code = kind === "intermediary" ? (existing?.agency_code || id) : data.agency_code.trim();
+  if (!code || !data.name.trim()) throw new Error("请填写合作方名称和必填代码。");
   await upsert("travel_agencies", {
-    ...(existing || {}), id, owner_id: state.user.id, agency_code: data.agency_code.trim(), name: data.name.trim(),
+    ...(existing || {}), id, owner_id: state.user.id, agency_code: code, name: data.name.trim(),
+    partner_kind: kind, partner_notes: data.partner_notes.trim().slice(0, 512),
     contact_person: data.contact_person.trim(), phone: data.phone.trim(), office_address: data.office_address.trim(),
     created_at: existing?.created_at || now, updated_at: now, deleted_at: null,
   });
@@ -2803,8 +2819,8 @@ async function submitTrip(form) {
   const row = {
     ...existingColumns, id: form.dataset.id, owner_id: state.user.id,
     service_type: data.service_type, order_source: data.order_source,
-    travel_agency_code: data.order_source === "旅行社订单" ? (data.travel_agency_code || "") : "",
-    travel_agency_name: data.order_source === "旅行社订单" ? (data.travel_agency_name || "") : "",
+    travel_agency_code: hasTripPartner(data.order_source) ? (data.travel_agency_code || "") : "",
+    travel_agency_name: hasTripPartner(data.order_source) ? (data.travel_agency_name || "") : "",
     travel_agency_order_number: data.order_source === "旅行社订单" ? (data.travel_agency_order_number || "").trim() : "",
     customer_id: data.customer_id || null, customer_name: data.customer_name.trim(),
     customer_contact: data.customer_contact.trim(), customer_count: data.customer_count || "1",
@@ -2830,8 +2846,8 @@ async function submitTrip(form) {
     const preferred = contactRows(customer.id).find(contact => contact.is_default) || contactRows(customer.id)[0];
     row.customer_contact = preferred?.value || "";
   }
-  if (row.order_source === "旅行社订单" && (!row.travel_agency_code || !row.travel_agency_name)) {
-    throw new Error("请选择关联的旅行社。");
+  if (hasTripPartner(row.order_source) && (!row.travel_agency_code || !row.travel_agency_name)) {
+    throw new Error("请选择合作方。");
   }
   if (row.reminder_enabled && !row.reminder_at) throw new Error("请设置第一次提醒时间。");
   if (row.has_second_reminder && !row.second_reminder_at) throw new Error("请设置第二次提醒时间。");
@@ -3122,17 +3138,22 @@ document.addEventListener("change", event => {
     }
     return;
   }
+  if (event.target.name === "partner_kind") {
+    event.target.form.querySelectorAll("[data-partner-agency-only]").forEach(field => field.classList.toggle("hidden", event.target.value === "intermediary"));
+    return;
+  }
   if (event.target.name === "order_source") {
     const form = event.target.form;
-    form?.querySelectorAll(".order-source-option").forEach(option => option.classList.toggle("selected", option.contains(event.target)));
-    const agencyFields = form?.querySelector(".agency-info-fields");
-    if (agencyFields) agencyFields.classList.toggle("hidden", event.target.value !== "旅行社订单");
-    if (event.target.value !== "旅行社订单" && form) {
+    const source = event.target.value;
+    form.querySelectorAll(".order-source-option").forEach(option => option.classList.toggle("selected", option.contains(event.target)));
+    form.querySelector(".agency-info-fields").classList.toggle("hidden", !hasTripPartner(source));
+    form.querySelector("[data-agency-order-field]").classList.toggle("hidden", source !== "旅行社订单");
+    const selected = state.agencies.find(agency => agency.agency_code === form.elements.travel_agency_code.value);
+    if (!hasTripPartner(source) || (selected?.partner_kind === "intermediary") !== isIntermediaryOrder(source)) {
       form.elements.travel_agency_code.value = "";
       form.elements.travel_agency_name.value = "";
       form.elements.travel_agency_order_number.value = "";
-      form.querySelector("[data-agency-code-label]").textContent = "尚未选择";
-      form.querySelector("[data-agency-name-label]").textContent = "点击选择旅行社";
+      form.querySelector("[data-agency-name-label]").textContent = "点击选择合作方";
     }
     return;
   }
@@ -3299,7 +3320,8 @@ document.addEventListener("click", async event => {
       if (form) {
         form.elements.travel_agency_code.value = button.dataset.code;
         form.elements.travel_agency_name.value = button.dataset.name;
-        form.querySelector("[data-agency-code-label]").textContent = button.dataset.code;
+        const codeLabel = form.querySelector("[data-agency-code-label]");
+        if (codeLabel) codeLabel.textContent = button.dataset.code;
         form.querySelector("[data-agency-name-label]").textContent = button.dataset.name;
       }
       document.getElementById("picker-backdrop")?.remove();
@@ -3388,7 +3410,7 @@ document.addEventListener("click", async event => {
     else if (action === "add-expense") {
       const form = document.getElementById("settlementForm");
       if (form) captureSettlementDraft(form);
-      state.settlementDraft.expenses.push({ is_addition: false, title: "", amount: 0 });
+      state.settlementDraft.expenses.push({ is_addition: false, title: button.dataset.referral ? "介绍费" : "", amount: 0 });
       const trip = state.trips.find(item => item.id === state.settlementDraft.tripID);
       if (trip) renderSettlementModal(trip);
     }

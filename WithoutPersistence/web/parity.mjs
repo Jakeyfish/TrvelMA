@@ -34,7 +34,7 @@ export function zonedISO(day, clock = '00:00', zone = LA) {
 export function laDay(now = new Date()) {const p=partsInZone(now);return `${p.year}-${p.month}-${p.day}`;}
 const agencyAliases = new Set(['途风','途风旅行','途风旅游','途风旅行社','tours4fun','途风tours4fun','tours4fun途风','途风旅游tours4fun','tours4fun途风旅游','途风旅行社tours4fun','tours4fun途风旅行社','途风旅行tours4fun','tours4fun途风旅行']);
 export function isTours4Fun(name) {return agencyAliases.has(String(name||'').normalize('NFKC').toLowerCase().replaceAll('風','风').replaceAll('遊','游').replace(/[^\p{L}\p{N}]/gu,''));}
-export function matchPickupAgency(agencies) {const found=agencies.filter(a=>!a.deleted_at && isTours4Fun(a.name)&&a.agency_code?.trim());return found.length===1 ? found[0] : null;}
+export function matchPickupAgency(agencies) {const found=agencies.filter(a=>!a.deleted_at && a.partner_kind !== "intermediary" && isTours4Fun(a.name)&&a.agency_code?.trim());return found.length===1 ? found[0] : null;}
 export function pickupReminders(iso, now = new Date()) {
   const pickup=new Date(iso), p=partsInZone(pickup);
   const prev=new Date(`${p.year}-${p.month}-${p.day}T12:00:00Z`);prev.setUTCDate(prev.getUTCDate()-1);
@@ -170,8 +170,14 @@ export function compareTrips(a,b){const clock=v=>{const d=new Date(v);return d.g
 export function settlementPayload(draft){if(!Number.isFinite(draft.price)||!Number.isFinite(draft.tip)||draft.price<0||draft.tip<0||draft.expenses.some(e=>!e.title?.trim()||!Number.isFinite(e.amount)||e.amount<=0))throw Error('费用和小费必须为非负数，每条费用需有名称和正金额。');return {p_trip_id:draft.tripID,p_fare:draft.price,p_tip:draft.tip,p_expenses:draft.expenses.map((e,position)=>({id:e.id,is_addition:!!e.is_addition,title:e.title.trim(),amount:e.amount,position}))};}
 
 // Read-only reconciliation: deliberately independent of financial period filters.
+export function isIntermediaryOrder(source) { return source === "中介结算" || source === "客人直付"; }
+export function hasTripPartner(source) { return source === "旅行社订单" || isIntermediaryOrder(source); }
+export function isPartnerStatementTrip(trip) {
+  return (trip.order_source === "旅行社订单" || trip.order_source === "中介结算") && !trip.is_paid && !trip.is_cancelled;
+}
+
 export function agencyStatementTrips(trips, agencyKey) {
-  return trips.filter(t => t.order_source === '旅行社订单' && !t.is_paid && !t.is_cancelled && statementAgencyKey(t) === agencyKey)
+  return trips.filter(t => isPartnerStatementTrip(t) && statementAgencyKey(t) === agencyKey)
     .sort((a,b) => String(a.appointment_date).localeCompare(String(b.appointment_date)) || String(a.appointment_time).localeCompare(String(b.appointment_time)) || String(a.id).localeCompare(String(b.id)));
 }
 export function statementAgencyKey(t) { return t.travel_agency_code ? `code:${t.travel_agency_code}` : `name:${t.travel_agency_name || ''}`; }

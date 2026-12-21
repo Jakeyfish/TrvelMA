@@ -53,7 +53,7 @@ import SwiftData
             return row
         }
         let agencyRows: [[String: Any]] = agencies.sorted { $0.uuid < $1.uuid }.map {
-            ["id": $0.uuid, "name": $0.name, "agency_code": $0.agencyCode, "contact_person": $0.contactPerson,
+            ["id": $0.uuid, "name": $0.name, "agency_code": $0.agencyCode, "partner_kind": $0.partnerKind ?? "agency", "partner_notes": $0.partnerNotes ?? "", "contact_person": $0.contactPerson,
              "phone": $0.phone, "address": $0.officeAddress, "created_at": date($0.createdAt), "updated_at": date($0.updateAt)]
         }
         var assets: [String: String] = [:]

@@ -591,7 +591,7 @@ private struct CloudCustomerEditor: View {
             avatarData = try? await selectedPhoto.loadTransferable(type: Data.self)
         }
         .sheet(isPresented: $isShowingAgencyPicker) {
-            CloudTravelAgencySelectionView(agencies: directory.agencies) { agency in
+            CloudTravelAgencySelectionView(agencies: directory.agencies.filter { !$0.isIntermediary }) { agency in
                 agencyCode = agency.agencyCode
                 agencyName = agency.name
             }

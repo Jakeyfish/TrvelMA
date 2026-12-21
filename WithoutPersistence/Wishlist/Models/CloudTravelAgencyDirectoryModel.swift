@@ -55,6 +55,8 @@ final class CloudTravelAgencyDirectoryModel {
         contactPerson: String,
         phone: String,
         officeAddress: String,
+        partnerKind: String,
+        partnerNotes: String,
         createdAt: Date,
         using auth: AuthViewModel
     ) async -> Bool {
@@ -67,7 +69,7 @@ final class CloudTravelAgencyDirectoryModel {
             guard loadedAccountID == account.id else { throw CloudOnlineRepository.RepositoryError.accountChanged }
             try await CloudOnlineRepository.saveTravelAgency(
                 id: id, agencyCode: agencyCode, name: name, contactPerson: contactPerson,
-                phone: phone, officeAddress: officeAddress, createdAt: createdAt,
+                phone: phone, officeAddress: officeAddress, partnerKind: partnerKind, partnerNotes: partnerNotes, createdAt: createdAt,
                 account: account, accessToken: token
             )
             guard auth.isCloudAccount,

@@ -159,7 +159,7 @@ enum LegacyStoreMigrator {
                                     ownerScope: String? = nil) {
         let existing = Set((try? context.fetch(FetchDescriptor<TravelAgency>()).map(\.uuid)) ?? [])
         for item in source where !existing.contains(item.uuid) {
-            let copy = TravelAgency(uuid: item.uuid, agencyCode: item.agencyCode, name: item.name, contactPerson: item.contactPerson, phone: item.phone, officeAddress: item.officeAddress, createdAt: item.createdAt, updateAt: item.updateAt, syncBaseUpdatedAt: item.syncBaseUpdatedAt)
+            let copy = TravelAgency(uuid: item.uuid, agencyCode: item.agencyCode, partnerKind: item.partnerKind, partnerNotes: item.partnerNotes, name: item.name, contactPerson: item.contactPerson, phone: item.phone, officeAddress: item.officeAddress, createdAt: item.createdAt, updateAt: item.updateAt, syncBaseUpdatedAt: item.syncBaseUpdatedAt)
             copy.ownerScope = ownerScope ?? item.ownerScope
             context.insert(copy)
             count += 1

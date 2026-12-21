@@ -47,16 +47,16 @@ struct AgencyStatementSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Label("对账单", systemImage: "doc.text").font(.headline)
-            Text("按旅行社核对未结算行程").font(.caption).foregroundStyle(.secondary)
-            Picker("旅行社", selection: $agency) {
-                Text("请选择旅行社").tag("")
+            Text("按合作方核对未结算行程").font(.caption).foregroundStyle(.secondary)
+            Picker("合作方", selection: $agency) {
+                Text("请选择合作方").tag("")
                 ForEach(agencies) { item in
-                    Text("\(item.agencyName) · \(item.agencyCode)").tag(item.agencyKey)
+                    Text(item.agencyName).tag(item.agencyKey)
                 }
             }
             .padding(10).background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
             if agency.isEmpty {
-                Text("选择旅行社，勾选需要对账的未结算行程。已取消行程不参与对账。")
+                Text("选择合作方，勾选需要对账的未结算行程。已取消行程不参与对账。")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 HStack {

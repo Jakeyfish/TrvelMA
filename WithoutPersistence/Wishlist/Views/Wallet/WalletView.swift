@@ -55,7 +55,7 @@ struct WalletView: View {
     }
 
     private var agencyStatementRows: [AgencyStatementRow] {
-        bookings.filter { $0.orderSource == "旅行社订单" && !$0.isPaid && !$0.isCancelled }.map { t in
+        bookings.filter { PartnerOrderSource.isStatementEligible($0.orderSource) && !$0.isPaid && !$0.isCancelled }.map { t in
             AgencyStatementRow(id: t.id.uuidString, agencyCode: t.travelAgencyCode, agencyName: t.travelAgencyName,
                 date: t.appointmentDate, time: t.appointmentTime, order: t.travelAgencyOrderNumber,
                 service: t.serviceType, guest: t.customerName, contact: t.customerContact,
@@ -395,7 +395,7 @@ struct WalletView: View {
                     stops: trip.locationStops, end: trip.locationEnd, flight: trip.flightInfo,
                     completed: trip.isCompleted, cancelled: trip.isCancelled, paid: trip.isPaid,
                     contact: trip.customerContact, passengers: trip.customerCount, luggage: trip.customerStuff,
-                    agency: trip.orderSource == "旅行社订单" ? trip.travelAgencyName : "", order: trip.orderSource == "旅行社订单" ? trip.travelAgencyOrderNumber : "", memo: trip.memo)
+                    agency: PartnerOrderSource.hasPartner(trip.orderSource) ? trip.travelAgencyName : "", orderSource: trip.orderSource, order: trip.orderSource == "旅行社订单" ? trip.travelAgencyOrderNumber : "", memo: trip.memo)
                     + [("小费", BaseCurrencyCatalog.format(trip.tip, countryCode: baseCurrencyCountry))]
                     + trip.expenseAdjustments.map { ($0.title, "\($0.isAddition ? "+" : "−")\(BaseCurrencyCatalog.format(abs($0.amount), countryCode: baseCurrencyCountry))") }, flightResult: (try? JSONDecoder().decode(SavedFlightSelection.self, from: Data(trip.flightSelectionSnapshotJSON.utf8)))?.selected)
         }.sorted { $0.date == $1.date ? ($0.time == $1.time ? $0.id < $1.id : $0.time < $1.time) : $0.date < $1.date }
@@ -750,12 +750,12 @@ struct FinancialTripSnapshotRow: Identifiable {
     static func details(service: String, start: String, stops: [String], end: String,
                         flight: String, completed: Bool, cancelled: Bool, paid: Bool,
                         contact: String, passengers: String, luggage: String,
-                        agency: String, order: String, memo: String) -> [(String, String)] {
+                        agency: String, orderSource: String = "旅行社订单", order: String, memo: String) -> [(String, String)] {
         var rows = [("类型", service), ("状态", cancelled ? "已取消" : completed ? "已完成" : "待执行"),
                     ("收款", paid ? "已结清" : "未收款"), ("联系电话", contact),
                     ("人数", passengers), ("行李", luggage), ("起始点", start)]
         rows += stops.enumerated().map { ("停靠点 \($0.offset + 1)", $0.element) }
-        rows += [("目的地", end), ("航班", flight), ("旅行社", agency), ("旅行社订单号", order), ("备注", memo)]
+        rows += [("目的地", end), ("航班", flight), (PartnerOrderSource.isIntermediary(orderSource) ? "中介" : "旅行社", agency), ("结算方式", PartnerOrderSource.isIntermediary(orderSource) ? orderSource : ""), ("旅行社订单号", order), ("备注", memo)]
         return rows.filter { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
@@ -818,7 +818,8 @@ private struct FinancialSnapshotRecordCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 Label(LocalizedStringKey(value("类型")), systemImage: value("类型").contains("送") ? "airplane.departure" : "airplane.arrival")
-                TripAgencyBadge(orderSource: value("旅行社").isEmpty ? "" : "旅行社订单", agencyName: value("旅行社"))
+                TripAgencyBadge(orderSource: value("中介").isEmpty ? "旅行社订单" : value("结算方式"),
+                                agencyName: value("中介").isEmpty ? value("旅行社") : value("中介"))
             }
                 .font(.subheadline.weight(.medium)).foregroundStyle(Color.accentColor)
             HStack(spacing: 6) {

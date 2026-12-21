@@ -58,6 +58,9 @@ enum CloudOnlineRepository {
         let contactPerson: String
         let phone: String
         let officeAddress: String
+        let partnerKind: String?
+        let partnerNotes: String?
+        var isIntermediary: Bool { partnerKind == "intermediary" }
         let createdAt: String
 
         var creationDate: Date {
@@ -71,6 +74,8 @@ enum CloudOnlineRepository {
             case agencyCode = "agency_code"
             case contactPerson = "contact_person"
             case officeAddress = "office_address"
+            case partnerKind = "partner_kind"
+            case partnerNotes = "partner_notes"
             case createdAt = "created_at"
         }
     }
@@ -779,6 +784,8 @@ enum CloudOnlineRepository {
         contactPerson: String,
         phone: String,
         officeAddress: String,
+        partnerKind: String,
+        partnerNotes: String,
         createdAt: Date,
         account: Account,
         accessToken: String
@@ -792,6 +799,8 @@ enum CloudOnlineRepository {
             "contact_person": String(contactPerson.prefix(160)),
             "phone": String(phone.prefix(80)),
             "office_address": String(officeAddress.prefix(512)),
+            "partner_kind": partnerKind,
+            "partner_notes": String(partnerNotes.prefix(512)),
             "created_at": formatter.string(from: createdAt),
             "updated_at": formatter.string(from: .now),
             "deleted_at": NSNull()

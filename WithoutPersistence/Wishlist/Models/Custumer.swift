@@ -10,10 +10,31 @@ import SwiftUI
 import SwiftData
 import Foundation
 
+enum PartnerOrderSource {
+    static let agency = "旅行社订单"
+    static let intermediaryInvoice = "中介结算"
+    static let intermediaryDirect = "客人直付"
+
+    static func isIntermediary(_ source: String) -> Bool {
+        source == intermediaryInvoice || source == intermediaryDirect
+    }
+
+    static func hasPartner(_ source: String) -> Bool {
+        source == agency || isIntermediary(source)
+    }
+
+    static func isStatementEligible(_ source: String) -> Bool {
+        source == agency || source == intermediaryInvoice
+    }
+}
+
 @Model
 final class TravelAgency {
     @Attribute(.unique) var uuid: String
     var ownerScope: String = "local"
+    var partnerKind: String? = nil
+    var partnerNotes: String? = nil
+    var isIntermediary: Bool { partnerKind == "intermediary" }
     var agencyCode: String
     var name: String
     var contactPerson: String
@@ -27,6 +48,8 @@ final class TravelAgency {
     init(
         uuid: String = UUID().uuidString.lowercased(),
         agencyCode: String,
+        partnerKind: String? = nil,
+        partnerNotes: String? = nil,
         name: String,
         contactPerson: String = "",
         phone: String = "",
@@ -38,6 +61,8 @@ final class TravelAgency {
         self.uuid = uuid
         self.ownerScope = DataOwnership.activeScope
         self.agencyCode = agencyCode
+        self.partnerKind = partnerKind
+        self.partnerNotes = partnerNotes
         self.name = name
         self.contactPerson = contactPerson
         self.phone = phone

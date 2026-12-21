@@ -710,8 +710,8 @@ struct TripAgencyBadge: View {
 
     var body: some View {
         let name = agencyName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if orderSource == "旅行社订单", let initial = name.first {
-            Text(String(initial))
+        if PartnerOrderSource.hasPartner(orderSource), let initial = name.first {
+            Text(PartnerOrderSource.isIntermediary(orderSource) ? "介" : String(initial))
                 .font(.caption2.weight(.semibold))
                 .frame(minWidth: 20, minHeight: 20)
                 .background(Circle().strokeBorder(Color.accentColor.opacity(0.55)))
@@ -1563,6 +1563,10 @@ private struct FinancialSettlementView: View {
                     }
                 }
 
+                if booking.orderSource == PartnerOrderSource.intermediaryDirect,
+                   !expenseAdjustments.contains(where: { $0.title == "介绍费" && !$0.isAddition }) {
+                    Button("添加介绍费") { expenseAdjustments.append(TripExpenseAdjustment(title: "介绍费")) }
+                }
                 Button {
                     expenseAdjustments.append(TripExpenseAdjustment())
                 } label: {
@@ -1851,7 +1855,10 @@ private struct TripBrowseView: View {
                 LabeledContent("客户", value: valueOrFallback(booking.customerName))
                 TripDetailContactRow(contact: booking.customerContact, phones: TripPhoneContact.local(booking, context: modelContext))
                 compactOrderDetails
-                if booking.orderSource == "旅行社订单" {
+                if PartnerOrderSource.isIntermediary(booking.orderSource) {
+                    LabeledContent("中介", value: booking.travelAgencyName)
+                    LabeledContent("结算方式", value: AppLocalization.text(booking.orderSource))
+                } else if booking.orderSource == "旅行社订单" {
                     HStack(spacing: 12) {
                         compactDetail("旅行社代码", value: valueOrFallback(booking.travelAgencyCode))
                         compactDetail("旅行社名称", value: valueOrFallback(booking.travelAgencyName))

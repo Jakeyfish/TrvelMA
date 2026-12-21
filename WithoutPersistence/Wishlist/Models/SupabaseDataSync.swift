@@ -305,7 +305,7 @@ enum SupabaseDataSync {
         try await upsert("travel_agencies", rows: agencies.map { agency in
             ["id": agency.uuid, "owner_id": ownerID, "agency_code": agency.agencyCode,
              "name": agency.name, "contact_person": agency.contactPerson, "phone": agency.phone,
-             "office_address": agency.officeAddress, "created_at": iso(agency.createdAt), "updated_at": iso(agency.updateAt), "deleted_at": NSNull()]
+             "office_address": agency.officeAddress, "partner_kind": agency.partnerKind ?? "agency", "partner_notes": agency.partnerNotes ?? "", "created_at": iso(agency.createdAt), "updated_at": iso(agency.updateAt), "deleted_at": NSNull()]
         }, token: accessToken)
         guard DataOwnership.activeScope == scope else { throw SyncError.accountChanged }
         summary.agencies = agencies.count
@@ -455,6 +455,8 @@ enum SupabaseDataSync {
                     model.contactPerson = string(row, "contact_person") ?? ""
                     model.phone = string(row, "phone") ?? ""
                     model.officeAddress = string(row, "office_address") ?? ""
+                    model.partnerKind = string(row, "partner_kind")
+                    model.partnerNotes = string(row, "partner_notes")
                     model.updateAt = conflict.remoteUpdatedAt
                 } else {
                     model.updateAt = resolvedLocalDate
@@ -462,7 +464,7 @@ enum SupabaseDataSync {
                 model.syncBaseUpdatedAt = conflict.remoteUpdatedAt
             } else if conflict.isLocalDeletion && keepRemote,
                       let id = string(row, "id") {
-                let model = TravelAgency(uuid: id, agencyCode: string(row, "agency_code") ?? "",
+                let model = TravelAgency(uuid: id, agencyCode: string(row, "agency_code") ?? "", partnerKind: string(row, "partner_kind"), partnerNotes: string(row, "partner_notes"),
                                          name: string(row, "name") ?? "", contactPerson: string(row, "contact_person") ?? "",
                                          phone: string(row, "phone") ?? "", officeAddress: string(row, "office_address") ?? "",
                                          createdAt: date(row, "created_at") ?? conflict.remoteUpdatedAt,
@@ -1007,10 +1009,12 @@ enum SupabaseDataSync {
                 local.contactPerson = string(row, "contact_person") ?? ""
                 local.phone = string(row, "phone") ?? ""
                 local.officeAddress = string(row, "office_address") ?? ""
+                local.partnerKind = string(row, "partner_kind")
+                local.partnerNotes = string(row, "partner_notes")
                 local.updateAt = remoteDate
                 local.syncBaseUpdatedAt = remoteDate
             } else {
-                let agency = TravelAgency(uuid: id, agencyCode: string(row, "agency_code") ?? "", name: string(row, "name") ?? "", contactPerson: string(row, "contact_person") ?? "", phone: string(row, "phone") ?? "", officeAddress: string(row, "office_address") ?? "", createdAt: date(row, "created_at") ?? remoteDate, updateAt: remoteDate, syncBaseUpdatedAt: remoteDate)
+                let agency = TravelAgency(uuid: id, agencyCode: string(row, "agency_code") ?? "", partnerKind: string(row, "partner_kind"), partnerNotes: string(row, "partner_notes"), name: string(row, "name") ?? "", contactPerson: string(row, "contact_person") ?? "", phone: string(row, "phone") ?? "", officeAddress: string(row, "office_address") ?? "", createdAt: date(row, "created_at") ?? remoteDate, updateAt: remoteDate, syncBaseUpdatedAt: remoteDate)
                 agency.ownerScope = scope
                 context.insert(agency)
             }

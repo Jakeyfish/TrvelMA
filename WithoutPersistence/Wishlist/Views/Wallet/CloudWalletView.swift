@@ -55,7 +55,7 @@ struct CloudWalletView: View {
     @State private var paymentMethodsSaveTask: Task<Void, Never>?
 
     private var agencyStatementRows: [AgencyStatementRow] {
-        tripsModel.trips.filter { $0.orderSource == "旅行社订单" && !$0.isPaid && !$0.isCancelled }.map { t in
+        tripsModel.trips.filter { PartnerOrderSource.isStatementEligible($0.orderSource) && !$0.isPaid && !$0.isCancelled }.map { t in
             AgencyStatementRow(id: t.id, agencyCode: t.travelAgencyCode, agencyName: t.travelAgencyName,
                 date: t.appointmentDate.cloudDateValue ?? .distantPast, time: t.appointmentTime.cloudDateValue ?? .distantPast,
                 order: t.travelAgencyOrderNumber, service: t.serviceType, guest: t.customerName, contact: t.customerContact,
@@ -383,7 +383,7 @@ struct CloudWalletView: View {
                     stops: trip.stops.map(\.address), end: trip.locationEnd, flight: trip.flightInfo,
                     completed: trip.isCompleted, cancelled: trip.isCancelled, paid: trip.isPaid,
                     contact: trip.customerContact, passengers: trip.customerCount, luggage: trip.customerStuff,
-                    agency: trip.orderSource == "旅行社订单" ? trip.travelAgencyName : "", order: trip.orderSource == "旅行社订单" ? trip.travelAgencyOrderNumber : "", memo: trip.memo)
+                    agency: PartnerOrderSource.hasPartner(trip.orderSource) ? trip.travelAgencyName : "", orderSource: trip.orderSource, order: trip.orderSource == "旅行社订单" ? trip.travelAgencyOrderNumber : "", memo: trip.memo)
                     + [("小费", walletCurrency(trip.tip, code: trip.currencyCode))]
                     + trip.expenses.map { ($0.title, "\($0.isAddition ? "+" : "−")\(walletCurrency(abs($0.amount), code: trip.currencyCode))") }, flightResult: trip.flightSelectionSnapshot?.selected)
         }.sorted { $0.date == $1.date ? ($0.time == $1.time ? $0.id < $1.id : $0.time < $1.time) : $0.date < $1.date }

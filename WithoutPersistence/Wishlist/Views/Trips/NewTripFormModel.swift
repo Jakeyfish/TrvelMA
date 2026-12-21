@@ -458,8 +458,8 @@ final class TripBookingRecord {
         ownerScope = DataOwnership.activeScope
         serviceType = form.serviceType
         orderSource = form.orderSource
-        travelAgencyCode = form.orderSource == "旅行社订单" ? form.travelAgencyCode : ""
-        travelAgencyName = form.orderSource == "旅行社订单" ? form.travelAgencyName : ""
+        travelAgencyCode = PartnerOrderSource.hasPartner(form.orderSource) ? form.travelAgencyCode : ""
+        travelAgencyName = PartnerOrderSource.hasPartner(form.orderSource) ? form.travelAgencyName : ""
         travelAgencyOrderNumber = form.orderSource == "旅行社订单" ? form.travelAgencyOrderNumber.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         customerName = form.customerName
         customerUUID = form.selectedCustomerUUID
@@ -543,8 +543,8 @@ final class TripBookingRecord {
         updatedAt = .now
         serviceType = form.serviceType
         orderSource = form.orderSource
-        travelAgencyCode = form.orderSource == "旅行社订单" ? form.travelAgencyCode : ""
-        travelAgencyName = form.orderSource == "旅行社订单" ? form.travelAgencyName : ""
+        travelAgencyCode = PartnerOrderSource.hasPartner(form.orderSource) ? form.travelAgencyCode : ""
+        travelAgencyName = PartnerOrderSource.hasPartner(form.orderSource) ? form.travelAgencyName : ""
         travelAgencyOrderNumber = form.orderSource == "旅行社订单" ? form.travelAgencyOrderNumber.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         customerName = form.customerName
         customerUUID = form.selectedCustomerUUID
@@ -617,7 +617,7 @@ struct AddTripFormView: View {
                         // ===== 模块 3：订单来源选择 =====
                         OrderSourceSection(formData: $formData)
 
-                        if formData.orderSource == "旅行社订单" {
+                        if PartnerOrderSource.hasPartner(formData.orderSource) {
                             TravelAgencyTripSection(formData: $formData)
                         }
                         
@@ -687,6 +687,10 @@ struct AddTripFormView: View {
         let name = formData.customerName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             errorMessage = "请输入客户姓名后再保存行程。"
+            return
+        }
+        if PartnerOrderSource.isIntermediary(formData.orderSource), formData.travelAgencyCode.isEmpty {
+            errorMessage = "请选择中介。"
             return
         }
         if formData.reminderEnabled {
@@ -794,7 +798,7 @@ struct QuickInputSection: View {
             SmartTripInput(text: $formData.quickInputText) { result in
                 let scope = DataOwnership.activeScope
                 let descriptor = FetchDescriptor<TravelAgency>(predicate: #Predicate { $0.ownerScope == scope })
-                let matches = ((try? context.fetch(descriptor)) ?? []).filter { PickupAgencyMatcher.matches($0.name) && !$0.agencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                let matches = ((try? context.fetch(descriptor)) ?? []).filter { !$0.isIntermediary && PickupAgencyMatcher.matches($0.name) && !$0.agencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
                 result.apply(to: &formData, agencyCode: matches.count == 1 ? matches.first?.agencyCode : nil)
                 if result.pickupDateTime != nil, matches.count == 1, let agency = matches.first {
                     formData.travelAgencyName = agency.name
@@ -842,6 +846,13 @@ struct OrderSourceSection: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(isPro ? Color.accentColor.opacity(0.75) : Color.primary.opacity(0.12), lineWidth: isPro ? 1.5 : 1))
                 .contentShape(RoundedRectangle(cornerRadius: 12)).onTapGesture { withAnimation(.easeInOut(duration: 0.18)) { selectOrderSource("旅行社订单") } }
             }
+            Button {
+                if !PartnerOrderSource.isIntermediary(formData.orderSource) {
+                    selectOrderSource(PartnerOrderSource.intermediaryInvoice)
+                }
+            } label: {
+                Label("中介订单", systemImage: PartnerOrderSource.isIntermediary(formData.orderSource) ? "checkmark.circle.fill" : "person.2")
+            }.buttonStyle(.bordered)
         }
         .padding()
         .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 14))
@@ -853,6 +864,7 @@ struct OrderSourceSection: View {
         formData.orderSource = source
         formData.travelAgencyCode = ""
         formData.travelAgencyName = ""
+        formData.travelAgencyOrderNumber = ""
     }
 }
 
@@ -868,17 +880,27 @@ struct TravelAgencyTripSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("旅行社信息", systemImage: "building.2.fill")
+            let intermediary = PartnerOrderSource.isIntermediary(formData.orderSource)
+            Label(intermediary ? "中介信息" : "旅行社信息", systemImage: "building.2.fill")
                 .font(.subheadline.weight(.semibold))
-            Text("旅行社订单号").font(.caption).foregroundStyle(.secondary)
-            SystemIMETextField(text: $formData.travelAgencyOrderNumber, placeholder: "输入旅行社提供的订单号", capitalization: .allCharacters, autocorrection: .no, fontSize: 14)
-                .padding(12)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            if intermediary {
+                Picker("结算方式", selection: $formData.orderSource) {
+                    Text("中介跟你结算").tag(PartnerOrderSource.intermediaryInvoice)
+                    Text("客人直接付你").tag(PartnerOrderSource.intermediaryDirect)
+                }
+            } else {
+                Text("旅行社订单号").font(.caption).foregroundStyle(.secondary)
+                SystemIMETextField(text: $formData.travelAgencyOrderNumber, placeholder: "输入旅行社提供的订单号", capitalization: .allCharacters, autocorrection: .no, fontSize: 14)
+                    .padding(12)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            }
             Button { isShowingAgencyPicker = true } label: {
                 VStack(alignment: .leading, spacing: 10) {
-                    agencyValueRow(title: "旅行社代码", value: formData.travelAgencyCode)
-                    Divider()
-                    agencyValueRow(title: "旅行社名称", value: formData.travelAgencyName)
+                    if !intermediary {
+                        agencyValueRow(title: "旅行社代码", value: formData.travelAgencyCode)
+                        Divider()
+                    }
+                    agencyValueRow(title: intermediary ? "中介称呼" : "旅行社名称", value: formData.travelAgencyName)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -888,7 +910,7 @@ struct TravelAgencyTripSection: View {
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $isShowingAgencyPicker) {
-                TravelAgencySelectionView { agency in
+                TravelAgencySelectionView(intermediaries: intermediary) { agency in
                     formData.travelAgencyCode = agency.agencyCode
                     formData.travelAgencyName = agency.name
                 }

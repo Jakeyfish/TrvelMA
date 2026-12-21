@@ -23,7 +23,7 @@ struct CloudTravelAgencyDirectoryView: View {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error = directory.errorMessage, directory.agencies.isEmpty {
                     ContentUnavailableView {
-                        Label("无法载入旅行社", systemImage: "icloud.slash")
+                        Label("无法载入合作方", systemImage: "icloud.slash")
                     } description: {
                         Text(error)
                     } actions: {
@@ -35,7 +35,7 @@ struct CloudTravelAgencyDirectoryView: View {
                         VStack(spacing: 12) {
                             HStack(spacing: 10) {
                                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                                TextField("搜索旅行社代码、名称或联系人", text: $searchText)
+                                TextField("搜索合作方名称、代码或联系人", text: $searchText)
                                     .keyboardDoneToolbar()
                                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                                 if !searchText.isEmpty {
@@ -53,9 +53,9 @@ struct CloudTravelAgencyDirectoryView: View {
                                     }.buttonStyle(.plain)
                                 }
                                 if visibleAgencies.isEmpty {
-                                    ContentUnavailableView(searchText.isEmpty ? "暂无合作旅行社" : "没有找到旅行社",
+                                    ContentUnavailableView(searchText.isEmpty ? "暂无合作方" : "没有找到合作方",
                                                            systemImage: searchText.isEmpty ? "building.2" : "magnifyingglass",
-                                                           description: Text(searchText.isEmpty ? "点击右上角加号添加旅行社。" : "请尝试其他代码、名称或联系人。"))
+                                                           description: Text(searchText.isEmpty ? "点击右上角加号添加合作方。" : "请尝试其他代码、名称或联系人。"))
                                         .padding(.top, 22)
                                 }
                             }
@@ -66,7 +66,7 @@ struct CloudTravelAgencyDirectoryView: View {
                     .refreshable { await directory.reload(using: auth) }
                 }
             }
-            .navigationTitle("合作旅行社")
+            .navigationTitle("合作方")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -78,7 +78,7 @@ struct CloudTravelAgencyDirectoryView: View {
                             .foregroundStyle(.white).frame(width: 34, height: 34).background(Color.accentColor, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("新增旅行社")
+                    .accessibilityLabel("新增合作方")
                         .disabled(directory.isLoading)
                 }
             }
@@ -89,7 +89,7 @@ struct CloudTravelAgencyDirectoryView: View {
                 directory.clearForAccountChange()
                 await directory.reload(using: auth)
             }
-            .alert("无法更新旅行社目录", isPresented: Binding(
+            .alert("无法更新合作方目录", isPresented: Binding(
                 get: { directory.errorMessage != nil && !directory.agencies.isEmpty },
                 set: { if !$0 { directory.clearError() } }
             )) {
@@ -112,7 +112,7 @@ private struct CloudTravelAgencyCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Text(agency.name).font(.subheadline.weight(.bold)).foregroundStyle(.primary).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(agency.agencyCode).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Color.accentColor).lineLimit(1)
+                    Text(agency.isIntermediary ? "中介" : agency.agencyCode).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Color.accentColor).lineLimit(1)
                 }
                 if !agency.contactPerson.isEmpty || !agency.phone.isEmpty {
                     HStack(spacing: 12) {
@@ -147,7 +147,7 @@ private struct CloudTravelAgencyDetailView: View {
                         .frame(width: 64, height: 64).background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                     VStack(alignment: .leading, spacing: 5) {
                         Text(agency.name).font(.title3.weight(.bold))
-                        Text("代码：\(agency.agencyCode)").font(.subheadline).foregroundStyle(.secondary)
+                        Text(agency.isIntermediary ? "中介" : "代码：\(agency.agencyCode)").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 12) {
@@ -161,10 +161,14 @@ private struct CloudTravelAgencyDetailView: View {
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.padding(.vertical, 3)
-                LabeledContent("办公地址", value: agency.officeAddress.isEmpty ? "未填写" : agency.officeAddress)
+                if agency.isIntermediary {
+                    LabeledContent("备注", value: agency.partnerNotes ?? "")
+                } else {
+                    LabeledContent("办公地址", value: agency.officeAddress.isEmpty ? "未填写" : agency.officeAddress)
+                }
             }
         }
-        .navigationTitle("旅行社资料")
+        .navigationTitle("合作方资料")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -172,19 +176,19 @@ private struct CloudTravelAgencyDetailView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(role: .destructive) { isConfirmingDelete = true } label: { Image(systemName: "trash") }
-                    .accessibilityLabel("删除旅行社")
+                    .accessibilityLabel("删除合作方")
             }
         }
         .adaptiveFormPresentation(isPresented: $isEditing) {
             NavigationStack { CloudTravelAgencyEditor(directory: directory, agency: agency) }
         }
-        .confirmationDialog("确定删除该旅行社？", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+        .confirmationDialog("确定删除该合作方？", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("删除", role: .destructive) {
                 Task { if await directory.delete(id: agency.id, using: auth) { dismiss() } }
             }
             Button("取消", role: .cancel) {}
         }
-        .alert("无法删除旅行社", isPresented: Binding(
+        .alert("无法删除合作方", isPresented: Binding(
             get: { directory.errorMessage != nil },
             set: { if !$0 { directory.clearError() } }
         )) {
@@ -211,6 +215,8 @@ private struct CloudTravelAgencyEditor: View {
     @Environment(\.dismiss) private var dismiss
     let directory: CloudTravelAgencyDirectoryModel
     let agency: CloudOnlineRepository.TravelAgencyRecord?
+    @State private var partnerKind: String
+    @State private var partnerNotes: String
     @State private var code: String
     @State private var name: String
     @State private var contact: String
@@ -221,6 +227,8 @@ private struct CloudTravelAgencyEditor: View {
     init(directory: CloudTravelAgencyDirectoryModel, agency: CloudOnlineRepository.TravelAgencyRecord?) {
         self.directory = directory
         self.agency = agency
+        _partnerKind = State(initialValue: agency?.partnerKind ?? "agency")
+        _partnerNotes = State(initialValue: agency?.partnerNotes ?? "")
         _code = State(initialValue: agency?.agencyCode ?? "")
         _name = State(initialValue: agency?.name ?? "")
         _contact = State(initialValue: agency?.contactPerson ?? "")
@@ -231,10 +239,17 @@ private struct CloudTravelAgencyEditor: View {
     var body: some View {
         Form {
             Section {
-                requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $code)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                requiredField("旅行社名称", placeholder: "请输入旅行社名称", text: $name)
+                Picker("合作方类型", selection: $partnerKind) {
+                    Text("旅行社").tag("agency")
+                    Text("中介").tag("intermediary")
+                }
+                .disabled(agency != nil)
+                if partnerKind == "agency" {
+                    requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $code)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                }
+                requiredField(partnerKind == "agency" ? "旅行社名称" : "中介称呼", placeholder: "请输入合作方名称", text: $name)
                     .nativeIMEInput()
             } header: {
                 Text("基本信息（* 为必填项）")
@@ -252,14 +267,14 @@ private struct CloudTravelAgencyEditor: View {
                         textContentType: .telephoneNumber
                     )
                 }
-                TextField("办公地址", text: $address, axis: .vertical)
+                TextField(partnerKind == "agency" ? "办公地址" : "备注", text: partnerKind == "agency" ? $address : $partnerNotes, axis: .vertical)
                     .lineLimit(2...4)
                     .nativeIMEInput()
             }
         }
         .keyboardDoneToolbar()
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(agency == nil ? "新增旅行社" : "编辑旅行社")
+        .navigationTitle(agency == nil ? "新增合作方" : "编辑合作方")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
@@ -303,10 +318,10 @@ private struct CloudTravelAgencyEditor: View {
     }
 
     private func save() async {
-        let trimmedCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedCode = partnerKind == "agency" ? code.trimmingCharacters(in: .whitespacesAndNewlines) : (agency?.agencyCode ?? UUID().uuidString.lowercased())
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCode.isEmpty else { validationError = "请填写旅行社代码"; return }
-        guard !trimmedName.isEmpty else { validationError = "请填写旅行社名称"; return }
+        guard !trimmedName.isEmpty else { validationError = "请填写合作方名称"; return }
         let saved = await directory.save(
             id: agency?.id ?? UUID().uuidString.lowercased(),
             agencyCode: trimmedCode,
@@ -314,6 +329,8 @@ private struct CloudTravelAgencyEditor: View {
             contactPerson: contact.trimmingCharacters(in: .whitespacesAndNewlines),
             phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
             officeAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
+            partnerKind: partnerKind,
+            partnerNotes: partnerNotes.trimmingCharacters(in: .whitespacesAndNewlines),
             createdAt: agency?.creationDate ?? .now,
             using: auth
         )

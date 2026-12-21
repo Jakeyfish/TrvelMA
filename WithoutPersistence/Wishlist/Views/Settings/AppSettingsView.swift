@@ -95,7 +95,7 @@ struct AppSettingsView: View {
                     VStack(alignment: .leading, spacing: 9) {
                         sectionTitle("业务与服务")
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                            tile("合作旅行社", subtitle: "旅行社信息", icon: "building.2.fill") { page = .agencies }
+                            tile("合作方", subtitle: "旅行社与中介", icon: "building.2.fill") { page = .agencies }
                             tile("费用项目", subtitle: "费用名称", icon: "list.bullet.rectangle") { page = .expenses }
                             tile("数据同步", subtitle: "默认同步方式", icon: "arrow.triangle.2.circlepath.icloud") { page = .sync }
                             tile("航班查询", subtitle: "航班查询设置", icon: "airplane") { page = .flight }

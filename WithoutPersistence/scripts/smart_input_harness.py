@@ -64,7 +64,7 @@ def generate(root):
     return '''import Foundation
 import SwiftData
 @MainActor final class CloudSmartInputHarness {
-    struct Agency { var name: String; var agencyCode: String }
+    struct Agency { var name: String; var agencyCode: String; var isIntermediary = false }
     struct Directory { var agencies = [Agency(name: "途风", agencyCode: "TF")] }
     let recognitionNow = ISO8601DateFormatter().date(from: "2026-10-25T12:00:00Z")!
     var directory = Directory()

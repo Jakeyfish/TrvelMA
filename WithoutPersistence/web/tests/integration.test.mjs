@@ -600,7 +600,7 @@ test('application shell localizes navigation and headings without translating ac
   const c=boot();c.language=language;c.output={innerHTML:''};
   vm.runInContext(`state.page='settings';state.settings={language_code:language,currency_country_code:'US',expense_catalog:[]};state.user.user_metadata={salutation:'原文 QA'};document.getElementById=()=>output;`,c);
   c.productionRenderApp();
-  for(const key of ['总览','行程','客户','名片','旅行社','财务','设置','工作台','账户偏好和本位币','刷新'])assert.ok(c.output.innerHTML.includes(localized(key,language)),`${language}: ${key}`);
+  for(const key of ['总览','行程','客户','名片','合作方','财务','设置','工作台','账户偏好和本位币','刷新'])assert.ok(c.output.innerHTML.includes(localized(key,language)),`${language}: ${key}`);
   assert.ok(c.output.innerHTML.includes('原文 QA'));
   const header=c.output.innerHTML.split('<header')[1].split('</header>')[0];
   assert.ok(header.includes('class="topbar-user"'));
@@ -887,4 +887,23 @@ test('invite wallet renders balance and asks the server to bind the normalized c
   assert.match(c.walletMarkup,/云豆余额.*25/);
   assert.match(c.walletMarkup,/邀请奖励/);
   assert.doesNotMatch(c.walletMarkup,/flightBeanInviteForm/);
+});
+
+test('intermediary trips retain the partner and only intermediary-paid trips enter statements', async () => {
+ const c=boot();
+ c.calls=[];
+ vm.runInContext('request=async(path, options)=>calls.push({path,...options})',c);
+ for (const source of ['中介结算','客人直付']) {
+  c.form=tripForm();
+  c.form.values.order_source=source;
+  await vm.runInContext('submitTrip(form)',c);
+ }
+ const [invoice,direct]=c.calls.map(call=>call.body.p_trip);
+ assert.equal(invoice.travel_agency_code,'QA TF0001');
+ assert.equal(direct.travel_agency_name,'途风旅行');
+ assert.equal(direct.travel_agency_order_number,'');
+ assert.deepEqual(parity.agencyStatementTrips([invoice,direct],'code:QA TF0001'),[invoice]);
+ c.trip={...direct,price:90,tip:5,expenses:[{title:'介绍费',amount:12,is_addition:false}]};
+ assert.equal(vm.runInContext('netIncome(trip)',c),83);
+ assert.match(vm.runInContext('tripAgencyBadge(trip)',c),/>介<\/span>/);
 });

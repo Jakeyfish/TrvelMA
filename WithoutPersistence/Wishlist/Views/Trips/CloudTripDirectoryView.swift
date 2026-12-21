@@ -1036,7 +1036,10 @@ private struct CloudTripDetailView: View {
                     compactDetail("乘客人数", value: passengerCountLabel(trip.customerCount))
                     compactDetail("行李数量", value: baggageCountLabel(trip.customerStuff))
                 }
-                if trip.orderSource == "旅行社订单" {
+                if PartnerOrderSource.isIntermediary(trip.orderSource) {
+                    LabeledContent("中介", value: trip.travelAgencyName)
+                    LabeledContent("结算方式", value: AppLocalization.text(trip.orderSource))
+                } else if trip.orderSource == "旅行社订单" {
                     HStack(spacing: 12) {
                         compactDetail("旅行社代码", value: trip.travelAgencyCode.isEmpty ? "未填写" : trip.travelAgencyCode)
                         compactDetail("旅行社名称", value: trip.travelAgencyName.isEmpty ? "未填写" : trip.travelAgencyName)
@@ -1815,16 +1818,34 @@ private struct CloudTripEditor: View {
                                 orderSourceCard("普通客户", detail: "熟客、散客或临时客人。", icon: "person.fill")
                                 orderSourceCard("旅行社订单", detail: "旅行社、地接或平台派单，记录订单号和联系人。", icon: "building.2.fill")
                             }
+                            Button {
+                                if !PartnerOrderSource.isIntermediary(orderSource) {
+                                    orderSource = PartnerOrderSource.intermediaryInvoice
+                                    agencyCode = ""; agencyName = ""; agencyOrderNumber = ""
+                                }
+                            } label: {
+                                Label("中介订单", systemImage: PartnerOrderSource.isIntermediary(orderSource) ? "checkmark.circle.fill" : "person.2")
+                            }.buttonStyle(.bordered)
                         }
 
-                        if orderSource == "旅行社订单" {
-                            formCard("旅行社信息", icon: "building.2.fill") {
-                                labeledInput("旅行社订单号", placeholder: "输入旅行社提供的订单号", text: $agencyOrderNumber)
+                        if PartnerOrderSource.hasPartner(orderSource) {
+                            let intermediary = PartnerOrderSource.isIntermediary(orderSource)
+                            formCard(intermediary ? "中介信息" : "旅行社信息", icon: "building.2.fill") {
+                                if intermediary {
+                                    Picker("结算方式", selection: $orderSource) {
+                                        Text("中介跟你结算").tag(PartnerOrderSource.intermediaryInvoice)
+                                        Text("客人直接付你").tag(PartnerOrderSource.intermediaryDirect)
+                                    }
+                                } else {
+                                    labeledInput("旅行社订单号", placeholder: "输入旅行社提供的订单号", text: $agencyOrderNumber)
+                                }
                                 Button { isShowingAgencyPicker = true } label: {
                                     VStack(alignment: .leading, spacing: 10) {
-                                        agencyValueRow("旅行社代码", value: agencyCode)
-                                        Divider()
-                                        agencyValueRow("旅行社名称", value: agencyName)
+                                        if !intermediary {
+                                            agencyValueRow("旅行社代码", value: agencyCode)
+                                            Divider()
+                                        }
+                                        agencyValueRow(intermediary ? "中介称呼" : "旅行社名称", value: agencyName)
                                     }
                                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                                     .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -2082,7 +2103,7 @@ private struct CloudTripEditor: View {
             }
         }
         .sheet(isPresented: $isShowingAgencyPicker) {
-            CloudTripAgencySelectionView(agencies: directory.agencies) { agency in
+            CloudTripAgencySelectionView(agencies: directory.agencies.filter { $0.isIntermediary == PartnerOrderSource.isIntermediary(orderSource) }) { agency in
                 agencyCode = agency.agencyCode
                 agencyName = agency.name
             }
@@ -2104,7 +2125,7 @@ private struct CloudTripEditor: View {
         draft.customerStuff = customerStuff
         draft.locationEnd = destination
         draft.TripMemo = memo
-        let matches = directory.agencies.filter { PickupAgencyMatcher.matches($0.name) && !$0.agencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let matches = directory.agencies.filter { !$0.isIntermediary && PickupAgencyMatcher.matches($0.name) && !$0.agencyCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         result.apply(to: &draft, agencyCode: matches.count == 1 ? matches.first?.agencyCode : nil)
         guard result.pickupDateTime != nil else { return }
         if matches.count == 1, let agency = matches.first { draft.travelAgencyName = agency.name }
@@ -2170,6 +2191,10 @@ private struct CloudTripEditor: View {
                     Button(role: .destructive) { expenses.removeAll { $0.id == expense.id } } label: { Image(systemName: "minus.circle.fill") }
                 }
             }
+            if orderSource == PartnerOrderSource.intermediaryDirect,
+               !expenses.contains(where: { $0.title == "介绍费" && !$0.isAddition }) {
+                Button("添加介绍费") { expenses.append(CloudTripExpenseDraft(title: "介绍费")) }
+            }
             Button { expenses.append(CloudTripExpenseDraft()) } label: { Label("增加费用", systemImage: "plus.circle.fill") }
         } header: { Text("费用明细") }
           footer: { Text("每行选择增加或扣减，净收入 = 行程费用 + 小费 ± 费用明细。") }
@@ -2188,7 +2213,7 @@ private struct CloudTripEditor: View {
         return Button {
             withAnimation(.easeInOut(duration: 0.18)) {
                 orderSource = title
-                if !selected { agencyCode = ""; agencyName = "" }
+                if !selected { agencyCode = ""; agencyName = ""; agencyOrderNumber = "" }
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
@@ -2322,6 +2347,10 @@ private struct CloudTripEditor: View {
             }
             return
         }
+        if PartnerOrderSource.isIntermediary(orderSource), agencyCode.isEmpty {
+            directory.setError("请选择中介。")
+            return
+        }
         let trimmedName = customerName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !settlementOnly && trimmedName.isEmpty {
             directory.setError("请输入客户姓名后再保存行程。")
@@ -2334,8 +2363,8 @@ private struct CloudTripEditor: View {
             "id": id,
             "service_type": serviceType,
             "order_source": orderSource,
-            "travel_agency_code": orderSource == "旅行社订单" ? agencyCode : "",
-            "travel_agency_name": orderSource == "旅行社订单" ? agencyName : "",
+            "travel_agency_code": PartnerOrderSource.hasPartner(orderSource) ? agencyCode : "",
+            "travel_agency_name": PartnerOrderSource.hasPartner(orderSource) ? agencyName : "",
             "travel_agency_order_number": orderSource == "旅行社订单" ? agencyOrderNumber.trimmingCharacters(in: .whitespacesAndNewlines) : "",
             "customer_id": customerID.isEmpty ? NSNull() : customerID,
             "customer_name": linkedCustomer?.name ?? trimmedName,

@@ -6,16 +6,18 @@ struct TravelAgencySelectionView: View {
     @Query private var agencies: [TravelAgency]
     @State private var searchText = ""
     let onSelect: (TravelAgency) -> Void
+    let intermediaries: Bool
 
-    init(onSelect: @escaping (TravelAgency) -> Void) {
+    init(intermediaries: Bool = false, onSelect: @escaping (TravelAgency) -> Void) {
         self.onSelect = onSelect
+        self.intermediaries = intermediaries
         let scope = DataOwnership.activeScope
         _agencies = Query(filter: #Predicate { $0.ownerScope == scope })
     }
 
     private var matchingAgencies: [TravelAgency] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return agencies
+        return agencies.filter { $0.isIntermediary == intermediaries }
             .filter { query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone].contains { $0.localizedCaseInsensitiveContains(query) } }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -25,9 +27,9 @@ struct TravelAgencySelectionView: View {
             List {
                 if matchingAgencies.isEmpty {
                     ContentUnavailableView(
-                        searchText.isEmpty ? "暂无合作旅行社" : "没有找到旅行社",
+                        searchText.isEmpty ? "暂无合作方" : "没有找到合作方",
                         systemImage: searchText.isEmpty ? "building.2" : "magnifyingglass",
-                        description: Text(searchText.isEmpty ? "请先在设置的“合作旅行社”中添加旅行社。" : "请尝试其他代码或名称。")
+                        description: Text(searchText.isEmpty ? "请先在设置中添加合作方。" : "请尝试其他代码或名称。")
                     )
                 } else {
                     ForEach(matchingAgencies, id: \.uuid) { agency in
@@ -56,7 +58,7 @@ struct TravelAgencySelectionView: View {
                 }
             }
             .searchable(text: $searchText, prompt: "搜索旅行社代码或名称")
-            .navigationTitle("选择旅行社")
+            .navigationTitle(intermediaries ? "选择中介" : "选择旅行社")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -92,7 +94,7 @@ struct TravelAgencyListView: View {
                 VStack(spacing: 12) {
                     HStack(spacing: 10) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("搜索旅行社代码、名称或联系人", text: $searchText)
+                        TextField("搜索合作方名称、代码或联系人", text: $searchText)
                             .keyboardDoneToolbar()
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -119,9 +121,9 @@ struct TravelAgencyListView: View {
 
                         if filteredAgencies.isEmpty {
                             ContentUnavailableView(
-                                searchText.isEmpty ? "暂无合作旅行社" : "没有找到旅行社",
+                                searchText.isEmpty ? "暂无合作方" : "没有找到合作方",
                                 systemImage: searchText.isEmpty ? "building.2" : "magnifyingglass",
-                                description: Text(searchText.isEmpty ? "点击右上角加号添加旅行社。" : "请尝试其他代码、名称或联系人。")
+                                description: Text(searchText.isEmpty ? "点击右上角加号添加合作方。" : "请尝试其他代码、名称或联系人。")
                             )
                             .padding(.top, 22)
                         }
@@ -133,7 +135,7 @@ struct TravelAgencyListView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("合作旅行社")
+            .navigationTitle("合作方")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -148,7 +150,7 @@ struct TravelAgencyListView: View {
                             .background(Color.accentColor, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("新增旅行社")
+                    .accessibilityLabel("新增合作方")
                 }
             }
             .adaptiveFormPresentation(isPresented: $isAddingAgency) {
@@ -176,7 +178,7 @@ private struct TravelAgencyCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Text(agency.name).font(.subheadline.weight(.bold)).foregroundStyle(.primary).lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(agency.agencyCode)
+                    Text(agency.isIntermediary ? "中介" : agency.agencyCode)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.accentColor)
                         .lineLimit(1)
@@ -236,7 +238,7 @@ private struct TravelAgencyBrowseView: View {
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                     VStack(alignment: .leading, spacing: 5) {
                         Text(agency.name).font(.title3.weight(.bold))
-                        Text("代码：\(agency.agencyCode)").font(.subheadline).foregroundStyle(.secondary)
+                        Text(agency.isIntermediary ? "中介" : "代码：\(agency.agencyCode)").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 12) {
@@ -258,10 +260,10 @@ private struct TravelAgencyBrowseView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 3)
-                LabeledContent("办公地址", value: agency.officeAddress.isEmpty ? "未填写" : agency.officeAddress)
+                LabeledContent(agency.isIntermediary ? "备注" : "办公地址", value: agency.isIntermediary ? (agency.partnerNotes ?? "") : agency.officeAddress)
             }
         }
-        .navigationTitle("旅行社资料")
+        .navigationTitle("合作方资料")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -269,13 +271,13 @@ private struct TravelAgencyBrowseView: View {
                 Button(role: .destructive) { isConfirmingDelete = true } label: {
                     Image(systemName: "trash")
                 }
-                .accessibilityLabel("删除旅行社")
+                .accessibilityLabel("删除合作方")
             }
         }
         .adaptiveFormPresentation(isPresented: $isEditing) {
             NavigationStack { TravelAgencyEditView(agency: agency) }
         }
-        .confirmationDialog("确定删除该旅行社？", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+        .confirmationDialog("确定删除该合作方？", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("删除", role: .destructive) { deleteAgency() }
             Button("取消", role: .cancel) {}
         }
@@ -302,6 +304,8 @@ private struct TravelAgencyEditView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     private let agency: TravelAgency?
+    @State private var partnerKind: String
+    @State private var partnerNotes: String
     @State private var agencyCode: String
     @State private var name: String
     @State private var contactPerson: String
@@ -311,6 +315,8 @@ private struct TravelAgencyEditView: View {
 
     init(agency: TravelAgency?) {
         self.agency = agency
+        _partnerKind = State(initialValue: agency?.partnerKind ?? "agency")
+        _partnerNotes = State(initialValue: agency?.partnerNotes ?? "")
         _agencyCode = State(initialValue: agency?.agencyCode ?? "")
         _name = State(initialValue: agency?.name ?? "")
         _contactPerson = State(initialValue: agency?.contactPerson ?? "")
@@ -321,10 +327,17 @@ private struct TravelAgencyEditView: View {
     var body: some View {
         Form {
             Section {
-                requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $agencyCode)
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                requiredField("旅行社名称", placeholder: "请输入旅行社名称", text: $name)
+                Picker("合作方类型", selection: $partnerKind) {
+                    Text("旅行社").tag("agency")
+                    Text("中介").tag("intermediary")
+                }
+                .disabled(agency != nil)
+                if partnerKind == "agency" {
+                    requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $agencyCode)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                }
+                requiredField(partnerKind == "agency" ? "旅行社名称" : "中介称呼", placeholder: "请输入合作方名称", text: $name)
                     .nativeIMEInput()
             } header: {
                 Text("基本信息（* 为必填项）")
@@ -342,14 +355,14 @@ private struct TravelAgencyEditView: View {
                         textContentType: .telephoneNumber
                     )
                 }
-                TextField("办公地址", text: $officeAddress, axis: .vertical)
+                TextField(partnerKind == "agency" ? "办公地址" : "备注", text: partnerKind == "agency" ? $officeAddress : $partnerNotes, axis: .vertical)
                     .lineLimit(2...4)
                     .nativeIMEInput()
             }
         }
         .keyboardDoneToolbar()
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(agency == nil ? "新增旅行社" : "编辑旅行社")
+        .navigationTitle(agency == nil ? "新增合作方" : "编辑合作方")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -380,10 +393,10 @@ private struct TravelAgencyEditView: View {
     }
 
     private func saveAgency() {
-        let code = agencyCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        let code = partnerKind == "agency" ? agencyCode.trimmingCharacters(in: .whitespacesAndNewlines) : (agency?.agencyCode ?? UUID().uuidString.lowercased())
         let agencyName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !code.isEmpty else { errorMessage = "请填写旅行社代码"; return }
-        guard !agencyName.isEmpty else { errorMessage = "请填写旅行社名称"; return }
+        guard !agencyName.isEmpty else { errorMessage = "请填写合作方名称"; return }
 
         let record: TravelAgency
         if let agency {
@@ -394,6 +407,8 @@ private struct TravelAgencyEditView: View {
         }
         record.agencyCode = code
         record.name = agencyName
+        record.partnerKind = partnerKind
+        record.partnerNotes = String(partnerNotes.trimmingCharacters(in: .whitespacesAndNewlines).prefix(512))
         record.contactPerson = contactPerson.trimmingCharacters(in: .whitespacesAndNewlines)
         record.phone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
         record.officeAddress = officeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
