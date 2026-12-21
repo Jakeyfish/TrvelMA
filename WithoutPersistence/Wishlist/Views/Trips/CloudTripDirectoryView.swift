@@ -1814,18 +1814,10 @@ private struct CloudTripEditor: View {
                         }
 
                         formCard("订单来源", icon: "tray.full") {
-                            HStack(spacing: 12) {
-                                orderSourceCard("普通客户", detail: "熟客、散客或临时客人。", icon: "person.fill")
-                                orderSourceCard("旅行社订单", detail: "旅行社、地接或平台派单，记录订单号和联系人。", icon: "building.2.fill")
+                            TripSourceCards(source: orderSource) { source in
+                                orderSource = source
+                                agencyCode = ""; agencyName = ""; agencyOrderNumber = ""
                             }
-                            Button {
-                                if !PartnerOrderSource.isIntermediary(orderSource) {
-                                    orderSource = PartnerOrderSource.intermediaryInvoice
-                                    agencyCode = ""; agencyName = ""; agencyOrderNumber = ""
-                                }
-                            } label: {
-                                Label("中介订单", systemImage: PartnerOrderSource.isIntermediary(orderSource) ? "checkmark.circle.fill" : "person.2")
-                            }.buttonStyle(.bordered)
                         }
 
                         if PartnerOrderSource.hasPartner(orderSource) {
@@ -1853,8 +1845,8 @@ private struct CloudTripEditor: View {
                                 }.buttonStyle(.plain)
                                 let selectedAgencies = directory.agencies.filter { !$0.agencyCode.isEmpty && $0.agencyCode == agencyCode }
                                 if selectedAgencies.count == 1, let agency = selectedAgencies.first {
-                                    if !agency.contactPerson.isEmpty { LabeledContent("旅行社联系人", value: agency.contactPerson) }
-                                    if !agency.phone.isEmpty { LabeledContent("旅行社电话", value: agency.phone) }
+                                    if !agency.contactPerson.isEmpty { LabeledContent("联系人", value: agency.contactPerson) }
+                                    PartnerContactDetails(raw: agency.partnerContacts, phone: agency.phone)
                                 }
                             }
                         }
@@ -2208,29 +2200,6 @@ private struct CloudTripEditor: View {
         }
     }
 
-    private func orderSourceCard(_ title: String, detail: String, icon: String) -> some View {
-        let selected = orderSource == title
-        return Button {
-            withAnimation(.easeInOut(duration: 0.18)) {
-                orderSource = title
-                if !selected { agencyCode = ""; agencyName = ""; agencyOrderNumber = "" }
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Image(systemName: icon).foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                    Spacer()
-                    if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-                }
-                Text(LocalizedStringKey(title)).font(.system(size: 14, weight: .bold))
-                Text(LocalizedStringKey(detail)).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(2)
-            }
-            .padding(12).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-            .background(selected ? Color.accentColor.opacity(0.08) : Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.accentColor.opacity(0.75) : Color.primary.opacity(0.12), lineWidth: selected ? 1.5 : 1))
-        }.buttonStyle(.plain)
-    }
-
     private var settlementNetIncome: Double {
         (Double(price) ?? 0) + (Double(tip) ?? 0) + expenses.reduce(0) { $0 + ((SettlementValidation.expenseAmount(from: $1.amount) ?? 0) * ($1.isAddition ? 1 : -1)) }
     }
@@ -2503,7 +2472,7 @@ private struct CloudTripAgencySelectionView: View {
     private var matches: [CloudOnlineRepository.TravelAgencyRecord] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return agencies.filter {
-            query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone]
+            query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone, $0.partnerContacts ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(query) }
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -2517,7 +2486,7 @@ private struct CloudTripAgencySelectionView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(agency.name).font(.body.weight(.medium)).foregroundStyle(.primary)
-                        Text("\(agency.agencyCode) · \(agency.contactPerson.isEmpty ? "未填写联系人" : agency.contactPerson)")
+                        Text(agency.isIntermediary ? (agency.contactPerson.isEmpty ? "中介" : agency.contactPerson) : agency.agencyCode)
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }.buttonStyle(.plain)

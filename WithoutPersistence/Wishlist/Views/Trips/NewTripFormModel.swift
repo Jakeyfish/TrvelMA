@@ -817,42 +817,7 @@ struct OrderSourceSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("订单来源").font(.subheadline.bold())
-            HStack(spacing: 12) {
-                let isNormal = formData.orderSource == "普通客户"
-                VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: isNormal ? "person.fill" : "person")
-                        .font(.system(size: 16))
-                        .foregroundStyle(isNormal ? Color.accentColor : Color.secondary)
-                    Text("普通客户").font(.system(size: 15, weight: .bold))
-                    Text("熟客、散客或临时客人。").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
-                }
-                .padding(12).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-                .background(isNormal ? Color.accentColor.opacity(0.08) : Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(isNormal ? Color.accentColor.opacity(0.75) : Color.primary.opacity(0.12), lineWidth: isNormal ? 1.5 : 1))
-                .contentShape(RoundedRectangle(cornerRadius: 12)).onTapGesture { withAnimation(.easeInOut(duration: 0.18)) { selectOrderSource("普通客户") } }
-                
-                let isPro = formData.orderSource == "旅行社订单"
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Image(systemName: "building.2.fill").foregroundStyle(isPro ? Color.accentColor : Color.secondary)
-                        Spacer()
-                        if isPro { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-                    }
-                    Text("旅行社订单").font(.system(size: 15, weight: .bold))
-                    Text("旅行社、地接或平台派单，记录订单号和联系人。").font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
-                }
-                .padding(12).frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-                .background(isPro ? Color.accentColor.opacity(0.08) : Color.primary.opacity(0.02), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(isPro ? Color.accentColor.opacity(0.75) : Color.primary.opacity(0.12), lineWidth: isPro ? 1.5 : 1))
-                .contentShape(RoundedRectangle(cornerRadius: 12)).onTapGesture { withAnimation(.easeInOut(duration: 0.18)) { selectOrderSource("旅行社订单") } }
-            }
-            Button {
-                if !PartnerOrderSource.isIntermediary(formData.orderSource) {
-                    selectOrderSource(PartnerOrderSource.intermediaryInvoice)
-                }
-            } label: {
-                Label("中介订单", systemImage: PartnerOrderSource.isIntermediary(formData.orderSource) ? "checkmark.circle.fill" : "person.2")
-            }.buttonStyle(.bordered)
+            TripSourceCards(source: formData.orderSource, select: selectOrderSource)
         }
         .padding()
         .background(Color.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 14))
@@ -916,8 +881,8 @@ struct TravelAgencyTripSection: View {
                 }
             }
             if let agency = matchedAgency {
-                if !agency.contactPerson.isEmpty { LabeledContent("旅行社联系人", value: agency.contactPerson) }
-                if !agency.phone.isEmpty { LabeledContent("旅行社电话", value: agency.phone) }
+                if !agency.contactPerson.isEmpty { LabeledContent("联系人", value: agency.contactPerson) }
+                PartnerContactDetails(raw: agency.partnerContacts, phone: agency.phone)
             }
         }
         .padding()
@@ -2356,5 +2321,41 @@ final class TripCurrentLocationManager: NSObject, ObservableObject, CLLocationMa
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         errorMessage = String(localized: "定位失败，请检查定位权限后重试。", locale: AppLanguageSettings.currentLocale)
+    }
+}
+
+struct TripSourceCards: View {
+    let source: String
+    let select: (String) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            option("普通客户", "普通客户", "person")
+            option("旅行社订单", "旅行社", "building.2")
+            option(PartnerOrderSource.intermediaryInvoice, "中介", "person.2")
+        }.buttonStyle(.plain)
+    }
+
+    private func option(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        let selected = source == value || (value == PartnerOrderSource.intermediaryInvoice && PartnerOrderSource.isIntermediary(source))
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        return Button {
+            if !selected { select(value) }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: icon).font(.title3)
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                Text(title).font(.subheadline.bold()).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(selected ? Color.accentColor.opacity(0.1) : Color.secondary.opacity(0.05), in: shape)
+            .overlay(shape.strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: selected ? 1.5 : 1))
+            .overlay(alignment: .topTrailing) {
+                if selected { Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor).padding(6).accessibilityHidden(true) }
+            }.contentShape(shape)
+        }.accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -34,6 +34,7 @@ final class TravelAgency {
     var ownerScope: String = "local"
     var partnerKind: String? = nil
     var partnerNotes: String? = nil
+    var partnerContacts: String? = nil
     var isIntermediary: Bool { partnerKind == "intermediary" }
     var agencyCode: String
     var name: String
@@ -50,6 +51,7 @@ final class TravelAgency {
         agencyCode: String,
         partnerKind: String? = nil,
         partnerNotes: String? = nil,
+        partnerContacts: String? = nil,
         name: String,
         contactPerson: String = "",
         phone: String = "",
@@ -63,6 +65,7 @@ final class TravelAgency {
         self.agencyCode = agencyCode
         self.partnerKind = partnerKind
         self.partnerNotes = partnerNotes
+        self.partnerContacts = partnerContacts
         self.name = name
         self.contactPerson = contactPerson
         self.phone = phone

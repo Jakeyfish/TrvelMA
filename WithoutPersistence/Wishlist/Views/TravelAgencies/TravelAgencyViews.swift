@@ -18,7 +18,7 @@ struct TravelAgencySelectionView: View {
     private var matchingAgencies: [TravelAgency] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return agencies.filter { $0.isIntermediary == intermediaries }
-            .filter { query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone].contains { $0.localizedCaseInsensitiveContains(query) } }
+            .filter { query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone, $0.partnerContacts ?? ""].contains { $0.localizedCaseInsensitiveContains(query) } }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
@@ -44,7 +44,7 @@ struct TravelAgencySelectionView: View {
                                     .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(agency.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                    Text("\(agency.agencyCode) · \(agency.contactPerson.isEmpty ? "未填写联系人" : agency.contactPerson)")
+                                    Text(agency.isIntermediary ? (agency.contactPerson.isEmpty ? "中介" : agency.contactPerson) : agency.agencyCode)
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
@@ -84,7 +84,7 @@ struct TravelAgencyListView: View {
     private var filteredAgencies: [TravelAgency] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return agencies
-            .filter { query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone, $0.officeAddress].contains { $0.localizedCaseInsensitiveContains(query) } }
+            .filter { query.isEmpty || [$0.agencyCode, $0.name, $0.contactPerson, $0.phone, $0.partnerContacts ?? "", $0.officeAddress].contains { $0.localizedCaseInsensitiveContains(query) } }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
@@ -168,7 +168,7 @@ private struct TravelAgencyCard: View {
 
     var body: some View {
         HStack(spacing: 13) {
-            Image(systemName: "building.2.fill")
+            Image(systemName: agency.isIntermediary ? "person.2.fill" : "building.2.fill")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
                 .frame(width: 48, height: 48)
@@ -183,19 +183,16 @@ private struct TravelAgencyCard: View {
                         .foregroundStyle(Color.accentColor)
                         .lineLimit(1)
                 }
-                if !agency.contactPerson.isEmpty || !agency.phone.isEmpty {
-                    HStack(spacing: 12) {
-                        if !agency.contactPerson.isEmpty {
-                            Label(agency.contactPerson, systemImage: "person")
-                                .lineLimit(1)
-                        }
-                        if !agency.phone.isEmpty {
-                            Label(agency.phone, systemImage: "phone")
-                                .lineLimit(1)
-                        }
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                let methods = PartnerContact.read(agency.partnerContacts, phone: agency.phone)
+                if !agency.contactPerson.isEmpty {
+                    Label(agency.contactPerson, systemImage: "person").lineLimit(1).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let item = methods.first(where: \.isDefault) ?? methods.first {
+                    HStack(spacing: 5) {
+                        Text(LocalizedStringKey(item.type))
+                        Text(item.value).lineLimit(1)
+                        if methods.count > 1 { Text("+\(methods.count - 1)") }
+                    }.font(.footnote).foregroundStyle(.secondary)
                 }
             }
             Image(systemName: "chevron.right")
@@ -241,25 +238,8 @@ private struct TravelAgencyBrowseView: View {
                         Text(agency.isIntermediary ? "中介" : "代码：\(agency.agencyCode)").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                HStack(spacing: 12) {
-                    agencyDetailValue("联系人", agency.contactPerson.isEmpty ? "未填写" : agency.contactPerson)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("联系电话").font(.caption).foregroundStyle(.secondary)
-                        if agency.phone.isEmpty {
-                            Text("未填写").font(.subheadline).foregroundStyle(.secondary)
-                        } else {
-                            Button(agency.phone) {
-                                let encoded = agency.phone.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? agency.phone
-                                if let url = URL(string: "tel://\(encoded)") { openURL(url) }
-                            }
-                            .font(.subheadline)
-                            .foregroundStyle(Color.accentColor)
-                            .lineLimit(1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.vertical, 3)
+                if !agency.contactPerson.isEmpty { LabeledContent("联系人", value: agency.contactPerson) }
+                PartnerContactDetails(raw: agency.partnerContacts, phone: agency.phone)
                 LabeledContent(agency.isIntermediary ? "备注" : "办公地址", value: agency.isIntermediary ? (agency.partnerNotes ?? "") : agency.officeAddress)
             }
         }
@@ -309,7 +289,7 @@ private struct TravelAgencyEditView: View {
     @State private var agencyCode: String
     @State private var name: String
     @State private var contactPerson: String
-    @State private var phone: String
+    @State private var contacts: [OnlineContactDraft]
     @State private var officeAddress: String
     @State private var errorMessage: String?
 
@@ -320,7 +300,7 @@ private struct TravelAgencyEditView: View {
         _agencyCode = State(initialValue: agency?.agencyCode ?? "")
         _name = State(initialValue: agency?.name ?? "")
         _contactPerson = State(initialValue: agency?.contactPerson ?? "")
-        _phone = State(initialValue: agency?.phone ?? "")
+        _contacts = State(initialValue: PartnerContact.drafts(agency?.partnerContacts, phone: agency?.phone ?? ""))
         _officeAddress = State(initialValue: agency?.officeAddress ?? "")
     }
 
@@ -329,7 +309,7 @@ private struct TravelAgencyEditView: View {
             Section("合作方类型") {
                 PartnerKindCards(selection: $partnerKind)
                     .disabled(agency != nil)
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
                     .listRowBackground(Color.clear)
             }
             Section {
@@ -344,18 +324,9 @@ private struct TravelAgencyEditView: View {
                 Text("基本信息（* 为必填项）")
             }
 
+            ContactMethodsSection(contacts: $contacts)
             Section("联系信息") {
-                HStack(spacing: 12) {
-                    TextField("联系人", text: $contactPerson)
-                        .frame(minWidth: 0)
-                        .layoutPriority(1)
-                    SystemIMETextField(
-                        text: $phone,
-                        placeholder: "联系电话",
-                        keyboardType: .phonePad,
-                        textContentType: .telephoneNumber
-                    )
-                }
+                TextField("联系人", text: $contactPerson)
                 TextField(partnerKind == "agency" ? "办公地址" : "备注", text: partnerKind == "agency" ? $officeAddress : $partnerNotes, axis: .vertical)
                     .lineLimit(2...4)
                     .nativeIMEInput()
@@ -411,7 +382,9 @@ private struct TravelAgencyEditView: View {
         record.partnerKind = partnerKind
         record.partnerNotes = String(partnerNotes.trimmingCharacters(in: .whitespacesAndNewlines).prefix(512))
         record.contactPerson = contactPerson.trimmingCharacters(in: .whitespacesAndNewlines)
-        record.phone = phone.trimmingCharacters(in: .whitespacesAndNewlines)
+        let savedContacts = PartnerContact.save(contacts)
+        record.phone = savedContacts.phone
+        record.partnerContacts = savedContacts.json
         record.officeAddress = officeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         record.updateAt = .now
         do {
@@ -466,5 +439,57 @@ struct PartnerKindCards: View {
             .contentShape(shape)
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct PartnerContact: Codable, Hashable {
+    var type: String
+    var value: String
+    var isDefault: Bool
+
+    static func read(_ raw: String?, phone: String) -> [Self] {
+        let rows = (try? JSONDecoder().decode([Self].self, from: Data((raw ?? "").utf8))) ?? []
+        if !rows.isEmpty || phone.isEmpty { return rows }
+        return [Self(type: "电话", value: phone, isDefault: true)]
+    }
+
+    static func drafts(_ raw: String?, phone: String) -> [OnlineContactDraft] {
+        let rows = read(raw, phone: phone)
+        return rows.isEmpty ? [OnlineContactDraft(isDefault: true)] :
+            rows.map { OnlineContactDraft(type: $0.type, value: $0.value, isDefault: $0.isDefault) }
+    }
+
+    static func save(_ drafts: [OnlineContactDraft]) -> (phone: String, json: String) {
+        var rows = drafts.compactMap { draft -> Self? in
+            let value = draft.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return value.isEmpty ? nil : Self(type: draft.type, value: value, isDefault: draft.isDefault)
+        }
+        if !rows.isEmpty && !rows.contains(where: \.isDefault) { rows[0].isDefault = true }
+        let phones = rows.filter { $0.type == "电话" }
+        let phone = (phones.first(where: \.isDefault) ?? phones.first)?.value ?? ""
+        return (phone, String(decoding: (try? JSONEncoder().encode(rows)) ?? Data("[]".utf8), as: UTF8.self))
+    }
+}
+
+struct PartnerContactDetails: View {
+    let raw: String?
+    let phone: String
+    var body: some View {
+        let rows = PartnerContact.read(raw, phone: phone)
+        ForEach(rows.indices, id: \.self) { index in
+            let item = rows[index]
+            LabeledContent {
+                if item.type == "电话", let url = URL(string: "tel:" + item.value.filter({ $0.isNumber || $0 == "+" })) {
+                    Link(item.value, destination: url)
+                } else {
+                    Text(item.value).textSelection(.enabled)
+                }
+            } label: {
+                HStack {
+                    Text(LocalizedStringKey(item.type))
+                    if item.isDefault { Text("默认").font(.caption).foregroundStyle(Color.accentColor) }
+                }
+            }
+        }
     }
 }

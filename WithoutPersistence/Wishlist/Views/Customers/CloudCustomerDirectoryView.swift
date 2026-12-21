@@ -369,7 +369,6 @@ private struct CloudCustomerEditor: View {
     @State private var avatarData: Data?
     @StateObject private var addressSearcher = AddressAutocompleteSearcher()
 
-    private let contactTypes = ["电话", "微信", "邮箱", "WhatsApp", "LINE"]
     private let addressTypes = ["家", "公司", "其他"]
 
     init(directory: CloudCustomerDirectoryModel, customer: CloudOnlineRepository.CustomerRecord?) {
@@ -479,48 +478,7 @@ private struct CloudCustomerEditor: View {
                     }.buttonStyle(.plain)
                 }
             }
-            Section("联系方式") {
-                ForEach($contacts) { $contact in
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Menu {
-                                ForEach(contactTypes, id: \.self) { type in
-                                    Button { contact.type = type } label: {
-                                        if contact.type == type { Label(LocalizedStringKey(type), systemImage: "checkmark") }
-                                        else { Text(LocalizedStringKey(type)) }
-                                    }
-                                }
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(LocalizedStringKey(contact.type))
-                                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                                }.foregroundStyle(Color.accentColor).fixedSize()
-                            }
-                            SystemIMETextField(
-                                text: $contact.value,
-                                placeholder: "输入联系方式",
-                                keyboardType: contact.type == "电话" ? .phonePad : (contact.type == "邮箱" ? .emailAddress : .default),
-                                capitalization: contact.type == "邮箱" ? .none : .sentences,
-                                autocorrection: contact.type == "邮箱" ? .no : .default,
-                                textContentType: contact.type == "电话" ? .telephoneNumber : (contact.type == "邮箱" ? .emailAddress : nil)
-                            )
-                        }
-                        HStack(spacing: 12) {
-                            Button { setDefaultContact(contact.id) } label: {
-                                Label("默认", systemImage: contact.isDefault ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 12)).foregroundStyle(contact.isDefault ? Color.accentColor : Color.secondary)
-                            }.buttonStyle(.plain)
-                            Spacer()
-                            Button(role: .destructive) { removeContact(contact.id) } label: {
-                                Image(systemName: "minus.circle.fill").font(.system(size: 18)).foregroundStyle(.red)
-                            }.buttonStyle(.plain).accessibilityLabel("删除联系方式")
-                        }
-                    }
-                }
-                Button { contacts.append(OnlineContactDraft(isDefault: contacts.isEmpty)) } label: {
-                    Label("增加联系方式", systemImage: "plus")
-                }
-            }
+            ContactMethodsSection(contacts: $contacts)
             Section("常用地址") {
                 ForEach($addresses) { $address in
                     VStack(alignment: .leading, spacing: 8) {
@@ -611,15 +569,6 @@ private struct CloudCustomerEditor: View {
         } message: {
             Text(directory.errorMessage ?? "")
         }
-    }
-
-    private func setDefaultContact(_ id: UUID) {
-        for index in contacts.indices { contacts[index].isDefault = contacts[index].id == id }
-    }
-
-    private func removeContact(_ id: UUID) {
-        withAnimation { contacts.removeAll { $0.id == id } }
-        if !contacts.isEmpty, !contacts.contains(where: \.isDefault) { contacts[0].isDefault = true }
     }
 
     private func customerTypeOption(_ title: String, subtitle: String, icon: String, value: Int) -> some View {
@@ -748,7 +697,7 @@ private struct CloudTravelAgencySelectionView: View {
 }
 
 @MainActor
-private struct OnlineContactDraft: Identifiable {
+struct OnlineContactDraft: Identifiable {
     let id = UUID()
     let remoteID: String?
     var type: String
@@ -821,4 +770,62 @@ private func formatCustomerCurrency(_ value: Double, code: String) -> String {
     let countryCode = BaseCurrencyCatalog.options.first { $0.currencyCode == code.uppercased() }?.countryCode
         ?? BaseCurrencyCatalog.defaultCountryCode
     return BaseCurrencyCatalog.format(value, countryCode: countryCode)
+}
+
+struct ContactMethodsSection: View {
+    @Binding var contacts: [OnlineContactDraft]
+    private let contactTypes = ["电话", "微信", "邮箱", "WhatsApp", "LINE"]
+    var body: some View {
+            Section("联系方式") {
+                ForEach($contacts) { $contact in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Menu {
+                                ForEach(contactTypes, id: \.self) { type in
+                                    Button { contact.type = type } label: {
+                                        if contact.type == type { Label(LocalizedStringKey(type), systemImage: "checkmark") }
+                                        else { Text(LocalizedStringKey(type)) }
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(LocalizedStringKey(contact.type))
+                                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                                }.foregroundStyle(Color.accentColor).fixedSize()
+                            }
+                            SystemIMETextField(
+                                text: $contact.value,
+                                placeholder: "输入联系方式",
+                                keyboardType: contact.type == "电话" ? .phonePad : (contact.type == "邮箱" ? .emailAddress : .default),
+                                capitalization: contact.type == "邮箱" ? .none : .sentences,
+                                autocorrection: contact.type == "邮箱" ? .no : .default,
+                                textContentType: contact.type == "电话" ? .telephoneNumber : (contact.type == "邮箱" ? .emailAddress : nil)
+                            ).frame(maxWidth: .infinity, minHeight: 40)
+                        }
+                        HStack(spacing: 12) {
+                            Button { setDefaultContact(contact.id) } label: {
+                                Label("默认", systemImage: contact.isDefault ? "checkmark.square.fill" : "square")
+                                    .font(.system(size: 12)).foregroundStyle(contact.isDefault ? Color.accentColor : Color.secondary)
+                            }.buttonStyle(.plain)
+                            Spacer()
+                            Button(role: .destructive) { removeContact(contact.id) } label: {
+                                Image(systemName: "minus.circle.fill").font(.system(size: 18)).foregroundStyle(.red)
+                            }.buttonStyle(.plain).accessibilityLabel("删除联系方式")
+                        }
+                    }
+                }
+                Button { contacts.append(OnlineContactDraft(isDefault: contacts.isEmpty)) } label: {
+                    Label("增加联系方式", systemImage: "plus")
+                }
+            }
+    }
+    private func setDefaultContact(_ id: UUID) {
+        for index in contacts.indices { contacts[index].isDefault = contacts[index].id == id }
+    }
+
+    private func removeContact(_ id: UUID) {
+        withAnimation { contacts.removeAll { $0.id == id } }
+        if !contacts.isEmpty, !contacts.contains(where: \.isDefault) { contacts[0].isDefault = true }
+    }
+
 }

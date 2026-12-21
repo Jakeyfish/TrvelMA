@@ -11,7 +11,7 @@ struct CloudTravelAgencyDirectoryView: View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return directory.agencies }
         return directory.agencies.filter {
-            [$0.agencyCode, $0.name, $0.contactPerson, $0.phone]
+            [$0.agencyCode, $0.name, $0.contactPerson, $0.phone, $0.partnerContacts ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(query) }
         }
     }
@@ -106,7 +106,7 @@ private struct CloudTravelAgencyCard: View {
 
     var body: some View {
         HStack(spacing: 13) {
-            Image(systemName: "building.2.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.accentColor)
+            Image(systemName: agency.isIntermediary ? "person.2.fill" : "building.2.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.accentColor)
                 .frame(width: 48, height: 48).background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
@@ -114,10 +114,15 @@ private struct CloudTravelAgencyCard: View {
                     Spacer(minLength: 4)
                     Text(agency.isIntermediary ? "中介" : agency.agencyCode).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Color.accentColor).lineLimit(1)
                 }
-                if !agency.contactPerson.isEmpty || !agency.phone.isEmpty {
-                    HStack(spacing: 12) {
-                        if !agency.contactPerson.isEmpty { Label(agency.contactPerson, systemImage: "person").lineLimit(1) }
-                        if !agency.phone.isEmpty { Label(agency.phone, systemImage: "phone").lineLimit(1) }
+                let methods = PartnerContact.read(agency.partnerContacts, phone: agency.phone)
+                if !agency.contactPerson.isEmpty {
+                    Label(agency.contactPerson, systemImage: "person").lineLimit(1).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let item = methods.first(where: \.isDefault) ?? methods.first {
+                    HStack(spacing: 5) {
+                        Text(LocalizedStringKey(item.type))
+                        Text(item.value).lineLimit(1)
+                        if methods.count > 1 { Text("+\(methods.count - 1)") }
                     }.font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -150,17 +155,8 @@ private struct CloudTravelAgencyDetailView: View {
                         Text(agency.isIntermediary ? "中介" : "代码：\(agency.agencyCode)").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                HStack(spacing: 12) {
-                    agencyDetailValue("联系人", agency.contactPerson.isEmpty ? "未填写" : agency.contactPerson)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("联系电话").font(.caption).foregroundStyle(.secondary)
-                        if agency.phone.isEmpty { Text("未填写").font(.subheadline).foregroundStyle(.secondary) }
-                        else {
-                            Button(agency.phone) { openContactURL("tel://\(agency.phone)") }
-                                .font(.subheadline).foregroundStyle(Color.accentColor).lineLimit(1)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.padding(.vertical, 3)
+                if !agency.contactPerson.isEmpty { LabeledContent("联系人", value: agency.contactPerson) }
+                PartnerContactDetails(raw: agency.partnerContacts, phone: agency.phone)
                 if agency.isIntermediary {
                     LabeledContent("备注", value: agency.partnerNotes ?? "")
                 } else {
@@ -220,7 +216,7 @@ private struct CloudTravelAgencyEditor: View {
     @State private var code: String
     @State private var name: String
     @State private var contact: String
-    @State private var phone: String
+    @State private var contacts: [OnlineContactDraft]
     @State private var address: String
     @State private var validationError: String?
 
@@ -232,7 +228,7 @@ private struct CloudTravelAgencyEditor: View {
         _code = State(initialValue: agency?.agencyCode ?? "")
         _name = State(initialValue: agency?.name ?? "")
         _contact = State(initialValue: agency?.contactPerson ?? "")
-        _phone = State(initialValue: agency?.phone ?? "")
+        _contacts = State(initialValue: PartnerContact.drafts(agency?.partnerContacts, phone: agency?.phone ?? ""))
         _address = State(initialValue: agency?.officeAddress ?? "")
     }
 
@@ -241,7 +237,7 @@ private struct CloudTravelAgencyEditor: View {
             Section("合作方类型") {
                 PartnerKindCards(selection: $partnerKind)
                     .disabled(agency != nil)
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
                     .listRowBackground(Color.clear)
             }
             Section {
@@ -256,18 +252,9 @@ private struct CloudTravelAgencyEditor: View {
                 Text("基本信息（* 为必填项）")
             }
 
+            ContactMethodsSection(contacts: $contacts)
             Section("联系信息") {
-                HStack(spacing: 12) {
-                    TextField("联系人", text: $contact)
-                        .frame(minWidth: 0)
-                        .layoutPriority(1)
-                    SystemIMETextField(
-                        text: $phone,
-                        placeholder: "联系电话",
-                        keyboardType: .phonePad,
-                        textContentType: .telephoneNumber
-                    )
-                }
+                TextField("联系人", text: $contact)
                 TextField(partnerKind == "agency" ? "办公地址" : "备注", text: partnerKind == "agency" ? $address : $partnerNotes, axis: .vertical)
                     .lineLimit(2...4)
                     .nativeIMEInput()
@@ -323,15 +310,17 @@ private struct CloudTravelAgencyEditor: View {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedCode.isEmpty else { validationError = "请填写旅行社代码"; return }
         guard !trimmedName.isEmpty else { validationError = "请填写合作方名称"; return }
+        let savedContacts = PartnerContact.save(contacts)
         let saved = await directory.save(
             id: agency?.id ?? UUID().uuidString.lowercased(),
             agencyCode: trimmedCode,
             name: trimmedName,
             contactPerson: contact.trimmingCharacters(in: .whitespacesAndNewlines),
-            phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+            phone: savedContacts.phone,
             officeAddress: address.trimmingCharacters(in: .whitespacesAndNewlines),
             partnerKind: partnerKind,
             partnerNotes: partnerNotes.trimmingCharacters(in: .whitespacesAndNewlines),
+            partnerContacts: savedContacts.json,
             createdAt: agency?.creationDate ?? .now,
             using: auth
         )

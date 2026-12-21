@@ -306,3 +306,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .partner-card svg { color: #ceced9; }
   .customer-category-option.partner-card.selected { background: #343052; color: white; border-color: var(--partner-tint); }
 }
+
+.order-source-field .order-source-picker { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.order-source-field .order-source-option { flex-direction: column; justify-content: center; text-align: center; }
+.order-source-field .order-source-option.selected { border-color: var(--accent); }
+.order-source-field .order-source-check { position: absolute; top: 5px; right: 5px; color: var(--accent); }
+.order-source-field [data-settlement-mode] { margin-top: 12px; }
+.order-source-field [data-settlement-mode] input { width: auto; min-height: auto; accent-color: var(--accent); }
+.order-source-field .order-source-option.selected .order-source-check { display: block; }
