@@ -9,3 +9,5 @@
 .application-item.selected::before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:3px; background:var(--accent); }
 .section-navigation { border-top:1px solid var(--line); padding-top:14px; }
 @media(max-width:800px) { .application-list { display:flex; flex-wrap:wrap; margin-bottom:12px; } .application-item { width:auto; max-width:100%; } .section-navigation { flex-wrap:wrap; } }
+
+#feedback-reply img{max-width:100%}#feedback-reply p,[data-ticket]{white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}#feedback-reply textarea{width:100%}

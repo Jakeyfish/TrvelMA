@@ -44,6 +44,7 @@ struct ExpiredAccountArchiveView: View {
                     if BillingReleaseConfiguration.plansVisible && auth.canManageCloudPurchases {
                         Button("版本与购买") { NotificationCenter.default.post(name: .requestPurchasePlans, object: nil) }
                     }
+                    NavigationLink("问题与建议") { FeedbackView() }
                     Button("删除云端账号", role: .destructive) { showingDeletion = true }
                     Button("退出登录") { auth.logout() }
                 }

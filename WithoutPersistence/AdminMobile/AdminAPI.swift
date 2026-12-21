@@ -77,6 +77,7 @@ struct AdminError: LocalizedError {
     let message: String
     var errorDescription: String? {
         switch message {
+        case "FEEDBACK_STALE": "此反馈已被其他管理员更新，请返回列表重新打开后再回复。"
         case "ADMIN_RECENT_MFA_REQUIRED": "请重新完成二次验证。"
         case "DEVICE_CHANGED_REFRESH", "ENTITLEMENT_CHANGED_REFRESH": "资料已变化，请返回详情重新加载后再操作。"
         case "FLIGHT_BEAN_POLICY_CHANGED_REFRESH": "扣豆规则已更新，请下拉刷新后重新修改。"
@@ -165,6 +166,10 @@ final class AdminAPI {
     func logout() async {
         defer { reset() }
         guard token != nil else { return }
+        if let device = UserDefaults.standard.string(forKey: "feedback.device") {
+            let _: Bool? = try? await rpc("admin_feedback_device", ["p_app": .string("trvelma-production"), "p_token": .string(device)])
+            UserDefaults.standard.removeObject(forKey: "feedback.device")
+        }
         let _: JSONValue? = try? await request("/auth/v1/logout?scope=local", body: [:])
     }
 

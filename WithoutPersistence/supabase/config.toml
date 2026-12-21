@@ -11,3 +11,6 @@ verify_jwt = false
 [functions.flight-auto-refresh]
 # Only the server-side cron secret authorizes this function.
 verify_jwt = false
+
+[functions.feedback-push]
+verify_jwt = false

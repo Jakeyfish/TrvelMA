@@ -314,3 +314,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .order-source-field [data-settlement-mode] { margin-top: 12px; }
 .order-source-field [data-settlement-mode] input { width: auto; min-height: auto; accent-color: var(--accent); }
 .order-source-field .order-source-option.selected .order-source-check { display: block; }
+
+.feedback-box{width:min(94vw,560px);max-height:88dvh;border:0;border-radius:18px;padding:22px;overflow-wrap:anywhere}
+.feedback-box::backdrop{background:#0006}
+.feedback-box :is(input,select,textarea,small){display:block;width:100%;box-sizing:border-box;margin:8px 0 16px;font:inherit;padding:8px}
+.feedback-box small{font-size:.8rem;opacity:.8}
+.feedback-box [data-dismiss]{float:right}
+.feedback-box article{border-top:1px solid #9995;padding-top:14px;margin-top:14px;white-space:pre-wrap}
+.feedback-box [hidden]{display:none}

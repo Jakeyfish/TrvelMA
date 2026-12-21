@@ -9,6 +9,7 @@ struct LoginView: View {
     @State private var rememberAccount = true
     @State private var accounts: [RememberedLogin] = []
     @State private var showAccounts = false
+    @State private var showFeedback = false
     @State private var biometricPreference: Bool?
     @AppStorage("auth.accountMode.cloud") private var useCloudAccount = true
     @State private var email = ""
@@ -195,6 +196,7 @@ struct LoginView: View {
                         .font(.subheadline.weight(.medium))
                         .tint(isDarkMode ? .white : Color.accentColor)
 
+                        Button("问题与建议") { showFeedback = true }
                         Spacer(minLength: 24)
                         Text(useCloudAccount ? "云端资料会同步到当前账号；首次同步前会询问是否上传本机资料" : "本机资料只保存在此设备，不会自动上传")
                             .font(.caption)
@@ -217,6 +219,7 @@ struct LoginView: View {
                 errorMessage = nil
             }
             .sheet(isPresented: $showAccounts) { accountChooser }
+            .sheet(isPresented: $showFeedback) { NavigationStack { FeedbackView(guest: true) } }
             .adaptiveFormPresentation(isPresented: $showRegister) {
                 RegisterView()
                     .environment(auth)

@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct AdminApp: App {
+    @UIApplicationDelegateAdaptor(FeedbackDelegate.self) var push
     var body: some Scene { WindowGroup { AdminRoot() } }
 }
 
@@ -16,7 +17,7 @@ private func purposeName(_ value: String) -> String {
 }
 
 @MainActor
-private final class AdminState: ObservableObject {
+final class AdminState: ObservableObject {
     let api = AdminAPI()
     @Published var applications: [Application] = []
     @Published var needsCode = false
@@ -140,6 +141,7 @@ private struct UserDirectory: View {
     var body: some View {
         List {
             Section {
+                NavigationLink("客户反馈") { FeedbackInbox(app: app) }
                 NavigationLink("云豆设置") { FlightBeanPolicyView(app: app) }
                 NavigationLink("操作日志") { AuditView(app: app) }
             }

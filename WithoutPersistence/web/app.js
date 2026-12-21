@@ -869,7 +869,7 @@ function renderLogin(passwords = {}) {
   ${signup||reset?authField("confirm_password","确认密码","password","new-password"):""}
   <button class="button primary full" type="submit" ${state.busy?"disabled":""}>${escapeHTML(ui(state.busy?"正在处理…":submit))}</button>
   <div class="form-actions">${authScreen!=="login"?`<button class="button" type="button" data-action="auth-screen" data-mode="login">${escapeHTML(ui('返回登录'))}</button>`:`<button class="button" type="button" data-action="auth-screen" data-mode="register">${escapeHTML(ui('注册账号'))}</button><button class="button" type="button" data-action="auth-screen" data-mode="recover">${escapeHTML(ui('忘记密码'))}</button><button class="button" type="button" data-action="auth-resend">${escapeHTML(ui('重发验证邮件'))}</button><button class="button" type="button" data-action="delete-cloud-account">${escapeHTML(ui('删除云端账号'))}</button>`}</div>
-  </form></section></main>`;
+  <button class="button" type="button" data-action="customer-feedback">${escapeHTML(ui("问题与建议"))}</button></form></section></main>`;
   document.documentElement.lang = uiLanguage();
   for (const [name, value] of Object.entries(passwords)) {
     const input = document.getElementById(name);
@@ -1050,7 +1050,7 @@ function renderExpiredArchive() {
   const data = state.archiveData;
   if (!data) return;
   const sections = [['trips','行程'],['customers','客户'],['travel_agencies','合作方'],['trip_expenses','费用明细'],['customer_contacts','联系方式'],['customer_addresses','客户地址'],['trip_stops','停靠点'],['user_settings','设置与名片资料']];
-  document.getElementById('app').innerHTML = `<main class="expired-archive"><section class="panel"><h1>${escapeHTML(ui('账号已到期 · 资料只读'))}</h1><p>${escapeHTML(ui('已有资料仍可查看和导出。新增、编辑、结算、航班刷新和同步已暂停。'))}</p><p>${escapeHTML(ui('导出的 JSON 文件包含个人及业务资料，请妥善保管。'))}</p><button class="button primary" data-action="export-expired-archive">${escapeHTML(ui('导出全部资料'))}</button> <button class="button" data-action="retry-expired-archive">${escapeHTML(ui('重新检查授权'))}</button> <button class="button" data-action="signout">${escapeHTML(ui('退出登录'))}</button> <button class="button danger" data-action="delete-cloud-account">${escapeHTML(ui('删除云端账号'))}</button></section><section class="panel" id="expired-device-recovery" ${state.user?.id === "86361373-d4ba-4fc6-8f38-420367b6484e" ? "" : "hidden"}>
+  document.getElementById('app').innerHTML = `<main class="expired-archive"><section class="panel"><h1>${escapeHTML(ui('账号已到期 · 资料只读'))}</h1><button class="button" type="button" data-action="customer-feedback">${escapeHTML(ui("问题与建议"))}</button><p>${escapeHTML(ui('已有资料仍可查看和导出。新增、编辑、结算、航班刷新和同步已暂停。'))}</p><p>${escapeHTML(ui('导出的 JSON 文件包含个人及业务资料，请妥善保管。'))}</p><button class="button primary" data-action="export-expired-archive">${escapeHTML(ui('导出全部资料'))}</button> <button class="button" data-action="retry-expired-archive">${escapeHTML(ui('重新检查授权'))}</button> <button class="button" data-action="signout">${escapeHTML(ui('退出登录'))}</button> <button class="button danger" data-action="delete-cloud-account">${escapeHTML(ui('删除云端账号'))}</button></section><section class="panel" id="expired-device-recovery" ${state.user?.id === "86361373-d4ba-4fc6-8f38-420367b6484e" ? "" : "hidden"}>
     <button type="button" class="button">${escapeHTML(ui("恢复只读设备"))}</button>
     <form method="post" hidden>
       <label>${escapeHTML(ui("替换旧设备"))}<select name="replacedDevice" required></select></label>
@@ -2034,7 +2034,7 @@ function renderSettings() {
     <button class="button" data-action="flight-message-inbox">${escapeHTML(ui("航班管家"))}</button></div></section>
     <section class="panel expense-catalog-panel" style="max-width:760px;margin-top:14px"><div class="section-heading" style="margin-top:0"><div><h2>${escapeHTML(ui('费用项目'))}</h2><p>${escapeHTML(ui('这些名称会用于财务结算选择。默认包含居间费和高速通行费。'))}</p></div><button class="button small" data-action="add-expense-name">${appIcon("plus")} ${escapeHTML(ui('添加项目'))}</button></div><div class="expense-name-list">${expenseCatalog().map(name => `<div class="expense-name-row"><input data-expense-name value="${escapeHTML(name)}"><button class="button small danger" data-action="remove-expense-name">−</button></div>`).join("")}</div><button class="button primary" data-action="save-expense-catalog" style="margin-top:12px">${escapeHTML(ui('保存费用项目'))}</button></section>
     <section class="panel" style="max-width:760px;margin-top:14px"><div class="section-heading" style="margin-top:0"><h2>${escapeHTML(ui('版本信息'))}</h2></div><button class="button" data-action="build-information">${escapeHTML(ui('版本信息'))}</button></section>
-    <section class="panel" style="max-width:760px;margin-top:14px"><div class="section-heading" style="margin-top:0"><h2>${escapeHTML(ui('云端账户'))}</h2></div><div class="customer-info"><strong>${escapeHTML(state.user?.email || "")}</strong><small>${escapeHTML(ui('使用同一云端账号与 iPhone 应用同步。'))}</small></div><button class="button danger" data-action="delete-cloud-account">${escapeHTML(ui('删除云端账号'))}</button><p><a href="./privacy.html" target="_blank">${escapeHTML(ui('隐私政策'))}</a> · <a href="./support.html" target="_blank">${escapeHTML(ui('帮助与支持'))}</a></p></section>`;
+    <section class="panel" style="max-width:760px;margin-top:14px"><div class="section-heading" style="margin-top:0"><h2>${escapeHTML(ui('云端账户'))}</h2><button class="button" type="button" data-action="customer-feedback">${escapeHTML(ui("问题与建议"))}</button></div><div class="customer-info"><strong>${escapeHTML(state.user?.email || "")}</strong><small>${escapeHTML(ui('使用同一云端账号与 iPhone 应用同步。'))}</small></div><button class="button danger" data-action="delete-cloud-account">${escapeHTML(ui('删除云端账号'))}</button><p><a href="./privacy.html" target="_blank">${escapeHTML(ui('隐私政策'))}</a> · <a href="./support.html" target="_blank">${escapeHTML(ui('帮助与支持'))}</a></p></section>`;
 }
 
 function showAccountDeletion() {
@@ -2629,6 +2629,11 @@ async function doLogin(form) {
 }
 
 async function initialize() {
+  try { await initializeWorkspace(); } finally {
+    if (location.search === "?feedback=1" && !document.querySelector(".feedback-box")) openCustomerFeedback();
+  }
+}
+async function initializeWorkspace() {
   if (await consumeAuthLink()) return;
   if (!state.session) { renderLogin(); return; }
   document.getElementById("app").innerHTML = `<div class="loading"><div><div class="spinner"></div>正在连接云端…</div></div>`;
@@ -3231,6 +3236,7 @@ document.addEventListener("click", async event => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const action = button.dataset.action;
+  if (action === "customer-feedback") return openCustomerFeedback();
   try {
     if (action === "toggle-trip-contact") {
       event.preventDefault(); event.stopPropagation();
@@ -3551,4 +3557,102 @@ window.addEventListener('pageshow',()=>{void refreshOnForeground();});
   if (event.target.matches('[data-statement-trip]')) { const id = event.target.dataset.statementTrip; if(event.target.checked) statementSelection.add(id); else statementSelection.delete(id); renderApp(); }
 });
 
+async function feedbackPhoto(file) {
+  if (!file) return null;
+  if (file.size > 16*1024*1024 || !/^image\/(jpeg|png|webp)$/.test(file.type)) throw Error();
+  const image = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  try {
+    const ratio = Math.min(1,1440/Math.max(image.width,image.height));
+    canvas.width = Math.max(1,Math.round(image.width*ratio));
+    canvas.height = Math.max(1,Math.round(image.height*ratio));
+    canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+    for (const quality of [.78,.55,.35]) {
+      const data = canvas.toDataURL("image/jpeg",quality).split(",")[1];
+      if (data && data.length<=600000) return data;
+    }
+    throw Error();
+  } finally { image.close(); }
+}
+
+function openCustomerFeedback() {
+  const userID = state.user?.id;
+  const generation = workspaceGeneration;
+  const t = key => escapeHTML(ui(key));
+  const details = `Web · ${navigator.platform} · ${navigator.userAgent}`.slice(0,180);
+  const box = document.createElement('dialog');
+  box.className = "feedback-box";
+  const types = {bug:'功能异常',account:'账号登录',billing:'购买与订阅',idea:'功能建议',other:'其他'};
+  box.innerHTML = `<button class="button" data-dismiss>${t('关闭')}</button><h2>${t('问题与建议')}</h2>
+    <label>${t('分类')}<select>${Object.entries(types).map(([value,key])=>`<option value="${value}">${t(key)}</option>`).join('')}</select></label>
+    <textarea rows="5" maxlength="2000" placeholder="${t('请描述问题或建议')}"></textarea>
+    <label>${t('添加截图')}<input type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <button class="button" hidden data-remove>${t('移除截图')}</button>
+    <small>${t('请遮挡隐私信息。提交时附带以下设备信息。')}<br>${escapeHTML(details)}</small>
+    <button class="button primary" data-send>${t('提交反馈')}</button> <a href="mailto:jason5101.wu@gmail.com">${t('邮件反馈')}</a>
+    <p role="status"></p><h3>${t('我的反馈')}</h3>
+    ${userID?'':`<label>${t('请保存私密查询码，凭码查看回复，勿分享。')}<input data-code autocomplete="off" placeholder="${t('私密查询码')}"></label>`}
+    <button class="button" data-read>${t('查询进度')}</button><div data-results></div>`;
+  document.body.append(box);
+  const find = s => box.querySelector(s);
+  const text = find('textarea'), file = find('[type=file]'), code = find('[data-code]'), status = find('[role=status]');
+  let id = crypto.randomUUID(), key = crypto.randomUUID(), busy = false;
+  box.onclose = () => box.remove();
+  find('[data-dismiss]').onclick = () => box.close();
+  if (code) code.oninput = () => { find('[data-results]').replaceChildren(); status.textContent=''; };
+  file.onchange = () => { find('[data-remove]').hidden = !file.files.length; };
+  find('[data-remove]').onclick = () => { file.value=''; file.onchange(); };
+  async function run(send=false,offset=0) {
+    if (busy) return;
+    if (send && !text.value.trim()) { status.textContent=ui('请描述问题或建议'); return; }
+    if (!send && code && !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(code.value.trim())) {
+      status.textContent=ui('请检查查询码'); return;
+    }
+    busy=true;
+    const controls = box.querySelectorAll('input,select,textarea,button:not([data-dismiss])');
+    controls.forEach(c=>c.disabled=true);
+    status.textContent=ui('正在处理…');
+    try {
+      const params = {p_offset:offset};
+      if (code) params.p_receipt=send?key:code.value.trim();
+      if (send) {
+        try { params.p_photo=await feedbackPhoto(file.files[0]); }
+        catch { status.textContent=ui('截图处理失败，请换一张'); return; }
+        Object.assign(params,{p_body:text.value.trim(),p_id:id,p_device:details,p_category:find('select').value});
+      }
+      const headers={apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'};
+      if (userID) {
+        const session=await currentSession();
+        if (session?.user?.id!==userID) throw Error();
+        headers.Authorization=`Bearer ${session.access_token}`;
+      }
+      const valid=()=>box.open && state.user?.id===userID && workspaceGeneration===generation;
+      if (!valid()) return box.close();
+      const response=await networkFetch(`${SUPABASE_URL}/rest/v1/rpc/customer_feedback`,{method:'POST',headers,body:JSON.stringify(params)});
+      if (!response.ok) throw Error();
+      const rows=await response.json();
+      if (!valid()) return box.close();
+      if (send) {
+        if (code) code.value=key;
+        id=crypto.randomUUID(); key=crypto.randomUUID(); text.value=''; file.value=''; file.onchange();
+      }
+      status.textContent=send?ui('反馈已提交'):rows.length?'':ui('暂无反馈');
+      const labels={open:'待处理',processing:'处理中',resolved:'已解决'};
+      find('[data-results]').innerHTML=rows.map(r=>`<article><b>${t(labels[r.status])} · ${escapeHTML(r.created.slice(0,10))}</b><p>${escapeHTML(r.body)}</p>
+        ${r.replies.map(a=>`<p><b>${t('客服回复')}</b> · ${escapeHTML(a.created.slice(0,10))}<br>${escapeHTML(a.body)}</p>`).join('')}</article>`).join('');
+      for (const delta of [-25,25]) {
+        if (delta<0 ? !offset : rows.length<25) continue;
+        const button=document.createElement('button');
+        button.textContent=ui(delta<0?'上一页':'下一页');
+        button.onclick=()=>run(false,offset+delta);
+        find('[data-results]').append(button);
+      }
+    } catch { status.textContent=ui('反馈服务暂不可用，请重试或使用邮件'); }
+    finally { busy=false; controls.forEach(c=>c.disabled=false); }
+  }
+  find('[data-read]').onclick=()=>run();
+  find('[data-send]').onclick=()=>run(true);
+  box.showModal();
+  if (userID) run();
+}
 initialize();

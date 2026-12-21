@@ -15,6 +15,7 @@ files.append('Views/Login/LocalAccountWorkspace.swift')
 files.append('Views/Trips/TripPeriodSelector.swift')
 files.append('Views/Settings/AppSettingsView.swift')
 files.append('Views/Settings/VariFlightSettingsView.swift')
+files.append("Views/Settings/FeedbackView.swift")
 keys.add("请先在设置的“合作旅行社”中添加旅行社。")
 for name in files:
  for text in re.findall(r'"([^"\n]*[\u4e00-\u9fff][^"\n]*)"',(root/name).read_text()):

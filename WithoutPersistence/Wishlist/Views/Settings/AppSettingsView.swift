@@ -451,6 +451,7 @@ private struct SettingsAboutView: View {
             List {
                 Button("版本信息") { requestsVersion = true }
                 Button("隐私政策") { showPrivacy = true }
+                NavigationLink("问题与建议") { FeedbackView() }
                 Link("联系支持", destination: URL(string: "mailto:jason5101.wu@gmail.com")!)
             }
             .font(.body)

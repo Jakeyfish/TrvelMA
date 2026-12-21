@@ -15,7 +15,7 @@ headers="""/*
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://lbdfqzeiweqbsklklcqr.supabase.co; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://lbdfqzeiweqbsklklcqr.supabase.co; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 """
 (dist/'_headers').write_text(headers);manifest['_headers']=hashlib.sha256(headers.encode()).hexdigest()
 a.archive.parent.mkdir(parents=True,exist_ok=True)
