@@ -331,6 +331,7 @@ private struct TravelAgencyEditView: View {
                     Text("旅行社").tag("agency")
                     Text("中介").tag("intermediary")
                 }
+                .pickerStyle(.segmented)
                 .disabled(agency != nil)
                 if partnerKind == "agency" {
                     requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $agencyCode)

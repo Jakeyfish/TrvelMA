@@ -146,19 +146,9 @@ struct SystemIMETextField: UIViewRepresentable {
 
 /// Flight numbers use a dedicated keyboard with uppercase letters and digits only.
 struct FlightNumberTextField: UIViewRepresentable {
-    @Environment(\.locale) private var locale
     @Binding var text: String
     let placeholder: String
     var fontSize: CGFloat = 14
-
-    private var doneTitle: String {
-        let language = locale.identifier.lowercased()
-        if language.hasPrefix("en") { return "Done" }
-        if language.hasPrefix("es") { return "Listo" }
-        if language.hasPrefix("ja") { return "完了" }
-        if language.hasPrefix("ko") { return "완료" }
-        return "完成"
-    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -174,7 +164,7 @@ struct FlightNumberTextField: UIViewRepresentable {
         field.autocorrectionType = .no
         field.spellCheckingType = .no
         field.delegate = context.coordinator
-        field.inputAccessoryView = Self.makeAccessory(target: context.coordinator, doneTitle: doneTitle)
+        field.inputAccessoryView = KeyboardDoneAccessory.make(target: context.coordinator, action: #selector(Coordinator.dismissKeyboard))
         field.font = .systemFont(ofSize: fontSize)
         field.text = Self.normalized(text)
         field.accessibilityLabel = placeholder
@@ -215,16 +205,6 @@ struct FlightNumberTextField: UIViewRepresentable {
             rows.addArrangedSubview(row)
         }
         return keyboard
-    }
-
-    private static func makeAccessory(target: Coordinator, doneTitle: String) -> UIToolbar {
-        let toolbar = UIToolbar()
-        toolbar.items = [
-            UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-            UIBarButtonItem(title: doneTitle, style: .done, target: target, action: #selector(Coordinator.dismissKeyboard))
-        ]
-        toolbar.sizeToFit()
-        return toolbar
     }
 
     func updateUIView(_ field: UITextField, context: Context) {
@@ -328,47 +308,33 @@ extension View {
 }
 
 private struct KeyboardDoneToolbarModifier: ViewModifier {
-    @Environment(\.locale) private var locale
-
-    private var doneTitle: String {
-        let language = locale.identifier.lowercased()
-        if language.hasPrefix("en") { return "Done" }
-        if language.hasPrefix("es") { return "Listo" }
-        if language.hasPrefix("ja") { return "完了" }
-        if language.hasPrefix("ko") { return "완료" }
-        if language.hasPrefix("zh-hant") || language.hasPrefix("zh-tw") || language.hasPrefix("zh-hk") { return "完成" }
-        return "完成"
-    }
-
     func body(content: Content) -> some View {
         content.toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(doneTitle) {
+                Button {
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                } label: {
+                    Image(systemName: KeyboardDoneAccessory.symbol)
                 }
+                .accessibilityLabel("收起键盘")
             }
         }
     }
 }
 
 private enum KeyboardDoneAccessory {
-    private static var doneTitle: String {
-        let language = AppLanguageSettings.effectiveIdentifier.lowercased()
-        if language.hasPrefix("en") { return "Done" }
-        if language.hasPrefix("es") { return "Listo" }
-        if language.hasPrefix("ja") { return "完了" }
-        if language.hasPrefix("ko") { return "완료" }
-        return "完成"
-    }
+    static let symbol = "keyboard.chevron.compact.down"
 
     static func make(target: AnyObject, action: Selector) -> UIToolbar {
         let toolbar = UIToolbar()
-        toolbar.sizeToFit()
+        let dismiss = UIBarButtonItem(image: UIImage(systemName: symbol), style: .plain, target: target, action: action)
+        dismiss.accessibilityLabel = AppLocalization.text("收起键盘")
         toolbar.items = [
             UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil),
-            UIBarButtonItem(title: doneTitle, style: .done, target: target, action: action)
+            dismiss
         ]
+        toolbar.sizeToFit()
         return toolbar
     }
 }

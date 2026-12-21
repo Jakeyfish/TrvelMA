@@ -2455,7 +2455,15 @@ function customerAddressField(item = {}, index = 0) {
 
 function openAgencyForm(agency = null) {
   showModal(agency ? "编辑合作方" : "新增合作方", `<form id="agencyForm" class="agency-editor-form" data-id="${agency?.id || ""}"><div class="form-grid">
-    <label class="field">合作方类型<select name="partner_kind" ${agency ? "disabled" : ""}><option value="agency">旅行社</option><option value="intermediary" ${agency?.partner_kind === "intermediary" ? "selected" : ""}>中介</option></select></label>
+    <fieldset class="field span-2 customer-category-field" ${agency ? "disabled" : ""}>
+      <legend>${escapeHTML(ui("合作方类型"))}</legend>
+      <div class="customer-category-picker">
+        ${[["agency", "旅行社"], ["intermediary", "中介"]].map(([kind, label]) => {
+          const selected = (agency?.partner_kind || "agency") === kind;
+          return `<label class="customer-category-option ${selected ? "selected" : ""}"><input type="radio" name="partner_kind" value="${kind}" ${selected ? "checked" : ""}><span>${escapeHTML(ui(label))}</span></label>`;
+        }).join("")}
+      </div>
+    </fieldset>
     <div data-partner-agency-only class="${agency?.partner_kind === "intermediary" ? "hidden" : ""}">${formField("旅行社代码", "agency_code", agency?.partner_kind === "intermediary" ? "" : agency?.agency_code || "")}</div>
     ${formField("合作方名称 · 必填", "name", agency?.name || "", "text", { required: true })}
     ${formField("联系人", "contact_person", agency?.contact_person || "")}
@@ -3139,7 +3147,9 @@ document.addEventListener("change", event => {
     return;
   }
   if (event.target.name === "partner_kind") {
-    event.target.form.querySelectorAll("[data-partner-agency-only]").forEach(field => field.classList.toggle("hidden", event.target.value === "intermediary"));
+    const form = event.target.form;
+    form.querySelectorAll(".customer-category-option").forEach(option => option.classList.toggle("selected", option.contains(event.target)));
+    form.querySelectorAll("[data-partner-agency-only]").forEach(field => field.classList.toggle("hidden", event.target.value === "intermediary"));
     return;
   }
   if (event.target.name === "order_source") {
