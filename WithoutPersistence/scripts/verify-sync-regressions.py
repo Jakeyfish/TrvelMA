@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compile production sources into an isolated XCTest runner. All test networking is intercepted.
 
-The production @main entry point is omitted and cloud credential storage is replaced in temporary copies.
+The production @main entry point is omitted and device authentication and credential storage are replaced in temporary copies.
 Keychain integration is not covered; real app stores and accounts are not used.
 Requires Xcode and an installed iOS simulator runtime. Artifacts remain under the printed temporary path.
 """
@@ -47,6 +47,24 @@ extension AuthViewModel {
 }
 
 """ + auth_text[end:])
+# Only the isolated test build substitutes the system prompt and local keychain.
+isolated = auth_copy.read_text()
+prompt = isolated.index('    private func verifyDeviceOwner()')
+reset = isolated.index('    @MainActor\n    func resetLocalPassword', prompt)
+isolated = isolated[:prompt] + """    var testOwnerVerification: () async throws -> Bool = { false }
+    private func verifyDeviceOwner() async throws -> Bool { try await testOwnerVerification() }
+
+""" + isolated[reset:]
+local = isolated.index('private enum PasswordKeychain {')
+end_local = isolated.index('\n}', local) + 2
+auth_copy.write_text(isolated[:local]+"""private enum PasswordKeychain {
+    private static var values: [String: String] = [:]
+    static func password(for email: String) -> String? { values[email] }
+    static func save(_ password: String, for email: String) -> Bool { values[email] = password; return true }
+    static func delete(for email: String) { values.removeValue(forKey: email) }
+    static func deleteAll() { values.removeAll() }
+}
+""" + isolated[end_local:])
 # A hostless runner has no application bundle for UNUserNotificationCenter.
 # Record cancellation at the system boundary; keep all persistence decisions intact.
 reminder_source = root / 'Views/Trips/NewTripFormModel.swift'

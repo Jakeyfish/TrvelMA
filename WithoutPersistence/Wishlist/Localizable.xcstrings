@@ -1,6 +1,11 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "请先在系统设置中设置设备密码，再重试。": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请先在系统设置中设置设备密码，再重试。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請先在系統設定中設定裝置密碼，再重試。"}}, "en": {"stringUnit": {"state": "translated", "value": "Set a device passcode in Settings, then try again."}}, "es": {"stringUnit": {"state": "translated", "value": "Configura un código del dispositivo en Ajustes y vuelve a intentarlo."}}, "ja": {"stringUnit": {"state": "translated", "value": "設定で端末のパスコードを設定してから再試行してください。"}}, "ko": {"stringUnit": {"state": "translated", "value": "설정에서 기기 암호를 설정한 후 다시 시도하세요."}}}},
+    "未完成设备验证，密码未更改。": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "未完成设备验证，密码未更改。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未完成裝置驗證，密碼未變更。"}}, "en": {"stringUnit": {"state": "translated", "value": "Device authentication was not completed. Your password is unchanged."}}, "es": {"stringUnit": {"state": "translated", "value": "No se completó la verificación del dispositivo. La contraseña no ha cambiado."}}, "ja": {"stringUnit": {"state": "translated", "value": "端末の認証が完了しなかったため、パスワードは変更されていません。"}}, "ko": {"stringUnit": {"state": "translated", "value": "기기 인증을 완료하지 않아 비밀번호가 변경되지 않았습니다."}}}},
+    "验证身份以重置本地账号密码": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "验证身份以重置本地账号密码"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "驗證身分以重設本機帳號密碼"}}, "en": {"stringUnit": {"state": "translated", "value": "Verify your identity to reset the local account password"}}, "es": {"stringUnit": {"state": "translated", "value": "Verifica tu identidad para restablecer la contraseña local"}}, "ja": {"stringUnit": {"state": "translated", "value": "ローカルアカウントのパスワードをリセットするために認証します"}}, "ko": {"stringUnit": {"state": "translated", "value": "로컬 계정 비밀번호를 재설정하려면 인증하세요"}}}},
+    "验证并重置密码": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "验证并重置密码"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "驗證並重設密碼"}}, "en": {"stringUnit": {"state": "translated", "value": "Verify and reset password"}}, "es": {"stringUnit": {"state": "translated", "value": "Verificar y restablecer contraseña"}}, "ja": {"stringUnit": {"state": "translated", "value": "認証してパスワードをリセット"}}, "ko": {"stringUnit": {"state": "translated", "value": "인증 후 비밀번호 재설정"}}}},
+    "使用 Face ID、Touch ID 或设备密码验证本人后，即可重置此设备上的本地账号密码。": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "使用 Face ID、Touch ID 或设备密码验证本人后，即可重置此设备上的本地账号密码。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用 Face ID、Touch ID 或裝置密碼驗證後，即可重設此裝置上的本機帳號密碼。"}}, "en": {"stringUnit": {"state": "translated", "value": "Use Face ID, Touch ID or the device passcode to reset a local account password on this device."}}, "es": {"stringUnit": {"state": "translated", "value": "Usa Face ID, Touch ID o el código del dispositivo para restablecer la contraseña de una cuenta local en este dispositivo."}}, "ja": {"stringUnit": {"state": "translated", "value": "Face ID、Touch IDまたは端末のパスコードで認証し、この端末のローカルアカウントのパスワードをリセットします。"}}, "ko": {"stringUnit": {"state": "translated", "value": "Face ID, Touch ID 또는 기기 암호로 인증하면 이 기기의 로컬 계정 비밀번호를 재설정할 수 있습니다."}}}},
     "请重新复制完整密钥，确认已启用航班查询权限。更换失败时仍保留原密钥。": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "请重新复制完整密钥，确认已启用航班查询权限。更换失败时仍保留原密钥。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請重新複製完整金鑰，確認已啟用航班查詢權限。更換失敗時仍保留原金鑰。"}}, "en": {"stringUnit": {"state": "translated", "value": "Copy the full key again and check flight lookup permissions. If replacement fails, the previous key is kept."}}, "es": {"stringUnit": {"state": "translated", "value": "Copia de nuevo la clave completa y verifica los permisos de consulta. Si falla el cambio, se conserva la clave anterior."}}, "ja": {"stringUnit": {"state": "translated", "value": "キー全体を再度コピーし、便検索の権限を確認してください。変更に失敗しても元のキーは残ります。"}}, "ko": {"stringUnit": {"state": "translated", "value": "전체 키를 다시 복사하고 항공편 조회 권한을 확인하세요. 변경 실패 시 기존 키는 유지됩니다."}}}},
     "使用个人飞友积分？": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "使用个人飞友积分？"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用個人飛友點數？"}}, "en": {"stringUnit": {"state": "translated", "value": "Use personal VariFlight credits?"}}, "es": {"stringUnit": {"state": "translated", "value": "¿Usar créditos personales de VariFlight?"}}, "ja": {"stringUnit": {"state": "translated", "value": "個人のVariFlightポイントを使いますか？"}}, "ko": {"stringUnit": {"state": "translated", "value": "개인 VariFlight 포인트를 사용할까요?"}}}},
     "多航段最多请求三次，按飞友规则计费，不扣云豆。": {"localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "多航段最多请求三次，按飞友规则计费，不扣云豆。"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "多航段最多請求三次，依飛友規則計費，不扣雲豆。"}}, "en": {"stringUnit": {"state": "translated", "value": "Multi-leg searches may send up to three requests. VariFlight rates apply. No Cloud Beans are used."}}, "es": {"stringUnit": {"state": "translated", "value": "Los vuelos con escalas pueden requerir hasta tres consultas. Se aplican las tarifas de VariFlight sin usar Cloud Beans."}}, "ja": {"stringUnit": {"state": "translated", "value": "複数区間では最大3回リクエストします。VariFlightの料金が適用され、クラウド豆は使いません。"}}, "ko": {"stringUnit": {"state": "translated", "value": "다구간 조회는 최대 3회 요청합니다. VariFlight 요금이 적용되며 클라우드 빈은 차감되지 않습니다."}}}},
@@ -19043,75 +19048,6 @@
         }
       }
     },
-    "演示模式验证码：" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo verification code: "
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código de demostración:"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモ用認証コード："
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데모 인증 코드: "
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "示範模式驗證碼："
-          }
-        }
-      }
-    },
-    "演示模式验证码：%@（尚未接入短信/邮件发送）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo verification code: %@ (SMS/email delivery is not set up yet)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Código de demostración: %@ (el envío por SMS o correo aún no está disponible)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモ用認証コード：%@（SMS／メール送信は未対応です）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데모 인증 코드: %@ (SMS/이메일 전송은 아직 지원되지 않습니다)"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "示範模式驗證碼：%@（尚未接入簡訊／電子郵件傳送）"
-          }
-        }
-      }
-    },
     "点“添加”后选择二维码图片并填写名称。" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -23114,41 +23050,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先添加合作旅行社。"
-          }
-        }
-      }
-    },
-    "请先获取验证码。" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Get a verification code first."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primero solicita un código de verificación."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先に認証コードを取得してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "먼저 인증 코드를 받으세요."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先取得驗證碼。"
           }
         }
       }
@@ -27839,41 +27740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "驗證碼"
-          }
-        }
-      }
-    },
-    "验证码不正确。演示验证码为 123456。" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incorrect verification code. Demo code: 123456."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El código no es correcto. El código de demostración es 123456."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "認証コードが違います。デモコードは123456です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "인증 코드가 올바르지 않습니다. 데모 코드는 123456입니다."
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "驗證碼不正確。示範驗證碼為 123456。"
           }
         }
       }

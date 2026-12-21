@@ -8,13 +8,13 @@ struct ForgotPasswordView: View {
     @AppStorage("auth.accountMode.cloud") private var useCloudAccount = true
 
     @State private var email = ""
-    @State private var verificationCode = ""
     @State private var newPassword = ""
     @State private var confirmPassword = ""
-    @State private var codeRequested = false
-    @State private var isShowingCodeNotice = false
     @State private var message: String?
     @State private var isError = true
+    @State private var verifying = false
+    @State private var resetTask: Task<Void, Never>?
+    var onLocalReset: (String) -> Void = { _ in }
 
     var body: some View {
         NavigationStack {
@@ -28,23 +28,8 @@ struct ForgotPasswordView: View {
                     if useCloudAccount {
                         Button("发送云端重置邮件") { sendCloudRecovery() }
                     } else {
-                        HStack {
-                            SystemIMETextField(
-                                text: $verificationCode,
-                                placeholder: "验证码",
-                                keyboardType: .numberPad,
-                                textContentType: .oneTimeCode,
-                                clearsZeroOnFocus: false
-                            )
-                            Button {
-                                codeRequested = true
-                                isError = false
-                                message = nil
-                                isShowingCodeNotice = true
-                            } label: {
-                                Text(LocalizedStringKey(codeRequested ? "重新获取" : "获取验证码"))
-                            }
-                        }
+                        Text("使用 Face ID、Touch ID 或设备密码验证本人后，即可重置此设备上的本地账号密码。")
+                            .font(.footnote).foregroundStyle(.secondary)
                         SecureField("新密码（至少 6 位）", text: $newPassword)
                             .textContentType(.newPassword)
                         SecureField("确认新密码", text: $confirmPassword)
@@ -58,50 +43,52 @@ struct ForgotPasswordView: View {
                             .font(.footnote)
                             .foregroundStyle(isError ? Color.red : Color.secondary)
                     }
-                } else if isShowingCodeNotice {
-                    Section {
-                        Text(String(format: String(localized: "演示模式验证码：%@（尚未接入短信/邮件发送）", locale: AppLanguageSettings.currentLocale), locale: AppLanguageSettings.currentLocale, arguments: [auth.demoVerificationCode]))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                 }
 
                 if !useCloudAccount {
                     Section {
-                        Button("重置密码") { resetPassword() }
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .disabled(!codeRequested)
+                        Button { resetPassword() } label: {
+                            if verifying { ProgressView() } else { Text("验证并重置密码") }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .disabled(email.isEmpty || newPassword.isEmpty || confirmPassword.isEmpty)
                     }
                 }
             }
+            .disabled(verifying)
+            .interactiveDismissDisabled(verifying)
+            .onDisappear { resetTask?.cancel() }
             .keyboardDoneToolbar()
             .navigationTitle("忘记密码")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("取消") { dismiss() }
+                    Button("取消") { resetTask?.cancel(); dismiss() }
                 }
             }
         }
     }
 
     private func resetPassword() {
-        isShowingCodeNotice = false
         guard newPassword == confirmPassword else {
             isError = true
             message = "两次输入的新密码不一致。"
             return
         }
-        guard codeRequested else {
-            isError = true
-            message = "请先获取验证码。"
-            return
-        }
-        if let error = auth.resetPassword(email: email, verificationCode: verificationCode, newPassword: newPassword, context: modelContext) {
-            isError = true
-            message = error
-        } else {
-            dismiss()
+        guard !useCloudAccount, !verifying else { return }
+        verifying = true
+        message = nil
+        resetTask = Task { @MainActor [email, newPassword] in
+            defer { verifying = false }
+            let error = await auth.resetLocalPassword(email: email, newPassword: newPassword, context: modelContext)
+            guard !Task.isCancelled else { return }
+            if let error {
+                isError = true
+                message = error
+            } else {
+                onLocalReset(email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+                dismiss()
+            }
         }
     }
 

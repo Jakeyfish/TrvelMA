@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import StoreKit
 import Observation
 import Security
@@ -382,20 +383,13 @@ final class AuthViewModel {
         restoreSession()
     }
 
-    /// The demo flow uses a fixed code because no email/SMS delivery service is configured.
-    let demoVerificationCode = "123456"
-
     func login(email: String, password: String, context: ModelContext) -> String? {
         let normalizedEmail = Self.normalize(email)
         guard Self.isValidEmail(normalizedEmail), !password.isEmpty else {
             return Self.localized("请输入有效的邮箱和密码。")
         }
-        let localAccount = account(for: normalizedEmail, in: context)
-        let storedPassword = localAccount.flatMap { PasswordKeychain.password(for: $0.email) }
-        let isLegacyDemoLogin = normalizedEmail == "test@test.com"
-            && password == "123456"
-            && storedPassword == nil
-        guard storedPassword == password || isLegacyDemoLogin else {
+        guard let localAccount = account(for: normalizedEmail, in: context),
+              PasswordKeychain.password(for: localAccount.email) == password else {
             return Self.localized("邮箱或密码不正确。")
         }
         let localScope = DataOwnership.localScope(email: normalizedEmail)
@@ -408,8 +402,8 @@ final class AuthViewModel {
         personalFlights?.reset(retire: true)
         personalFlights = PersonalFlightService(scope: localScope)
         currentEmail = normalizedEmail
-        currentSalutation = localAccount?.salutation ?? ""
-        currentPhone = localAccount?.phone ?? ""
+        currentSalutation = localAccount.salutation
+        currentPhone = localAccount.phone
         UserDefaults.standard.set(normalizedEmail, forKey: "auth.lastLocalEmail")
         isCloudAccount = false
         isLoggedIn = true
@@ -506,24 +500,44 @@ final class AuthViewModel {
         }
     }
 
-    func resetPassword(email: String, verificationCode: String, newPassword: String, context: ModelContext) -> String? {
+    private func verifyDeviceOwner() async throws -> Bool {
+        let prompt = LAContext()
+        defer { prompt.invalidate() }
+        var error: NSError?
+        guard prompt.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            if let error { throw error }
+            throw LAError(.authenticationFailed)
+        }
+        return try await prompt.evaluatePolicy(.deviceOwnerAuthentication,
+            localizedReason: Self.localized("验证身份以重置本地账号密码"))
+    }
+
+    @MainActor
+    func resetLocalPassword(email: String, newPassword: String, context: ModelContext) async -> String? {
         let normalizedEmail = Self.normalize(email)
+        let denied = Self.localized("未完成设备验证，密码未更改。")
+        guard !isLoggedIn, !isCloudAccount, !Task.isCancelled else { return denied }
         guard Self.isValidEmail(normalizedEmail) else { return Self.localized("请输入有效的邮箱地址。") }
-        guard let account = account(for: normalizedEmail, in: context) else { return Self.localized("该邮箱尚未注册。") }
-        guard verificationCode == demoVerificationCode else { return Self.localized("验证码不正确。演示验证码为 123456。") }
         guard newPassword.count >= 6 else { return Self.localized("新密码至少需要 6 位。") }
+        guard let original = account(for: normalizedEmail, in: context) else { return Self.localized("该邮箱尚未注册。") }
+        let identity = original.syncID
+        do {
+            guard try await verifyDeviceOwner() else { return denied }
+        } catch let error as LAError where error.code == .passcodeNotSet {
+            return Self.localized("请先在系统设置中设置设备密码，再重试。")
+        } catch {
+            return denied
+        }
+        guard !Task.isCancelled, !isLoggedIn, !isCloudAccount,
+              let current = account(for: normalizedEmail, in: context), current.syncID == identity else { return denied }
         guard PasswordKeychain.save(newPassword, for: normalizedEmail) else {
             return Self.localized("无法安全更新密码，请检查设备钥匙串状态。")
         }
         RememberedLogins.disableBiometrics(.init(email: normalizedEmail, isCloud: false))
-        account.updatedAt = .now
-        do {
-            try context.save()
-            return nil
-        } catch {
-            context.rollback()
-            return Self.localized("无法更新账号资料，请稍后重试。")
-        }
+        // The password lives only in Keychain. Metadata cannot undo a successful credential change.
+        current.updatedAt = .now
+        try? context.save()
+        return nil
     }
 
     private static func localized(_ key: String) -> String {
@@ -677,6 +691,12 @@ final class AuthViewModel {
         guard let email = UserDefaults.standard.string(forKey: sessionEmailKey),
               let expiration = UserDefaults.standard.object(forKey: sessionExpirationKey) as? Date,
               expiration > now else {
+            clearSavedSession()
+            return
+        }
+        // A cached local session must still have a real credential on this device.
+        if !UserDefaults.standard.bool(forKey: "auth.session.isCloud"),
+           PasswordKeychain.password(for: email) == nil {
             clearSavedSession()
             return
         }

@@ -222,7 +222,13 @@ struct LoginView: View {
                     .environment(auth)
             }
             .adaptiveFormPresentation(isPresented: $showForgotPassword) {
-                ForgotPasswordView()
+                ForgotPasswordView { updatedEmail in
+                    accounts = RememberedLogins.load()
+                    email = updatedEmail
+                    password = ""
+                    biometricPreference = nil
+                    errorMessage = nil
+                }
                     .environment(auth)
             }
         }

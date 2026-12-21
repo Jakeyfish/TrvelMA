@@ -13,10 +13,7 @@ struct RegisterView: View {
     @State private var phone = ""
     @State private var password = ""
     @State private var confirmPassword = ""
-    @State private var verificationCode = ""
     @State private var isPasswordVisible = false
-    @State private var codeRequested = false
-    @State private var isShowingCodeNotice = false
     @State private var message: String?
     @State private var isError = true
     @State private var isSubmitting = false
@@ -43,23 +40,6 @@ struct RegisterView: View {
                 Section {
                     passwordField(title: "密码", value: $password)
                     passwordField(title: "检验密码", value: $confirmPassword)
-                    if !useCloudAccount { HStack {
-                        SystemIMETextField(
-                            text: $verificationCode,
-                            placeholder: "验证码",
-                            keyboardType: .numberPad,
-                            textContentType: .oneTimeCode,
-                            clearsZeroOnFocus: false
-                        )
-                        Button {
-                            codeRequested = true
-                            isError = false
-                            message = nil
-                            isShowingCodeNotice = true
-                        } label: {
-                            Text(LocalizedStringKey(codeRequested ? "重新获取" : "获取验证码"))
-                        }
-                    } }
                     if useCloudAccount {
                         Text("注册后请到邮箱点击验证链接，再返回登录。邮箱验证完成后可试用云端版 14 天，最多 4 台设备。")
                             .font(.footnote).foregroundStyle(.secondary)
@@ -71,12 +51,6 @@ struct RegisterView: View {
                         Text(message)
                             .font(.footnote)
                             .foregroundStyle(isError ? Color.red : Color.secondary)
-                    }
-                } else if isShowingCodeNotice && !useCloudAccount {
-                    Section {
-                        Text(String(format: String(localized: "演示模式验证码：%@（尚未接入短信/邮件发送）", locale: AppLanguageSettings.currentLocale), locale: AppLanguageSettings.currentLocale, arguments: [auth.demoVerificationCode]))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
                     }
                 }
 
@@ -129,7 +103,6 @@ struct RegisterView: View {
     }
 
     private func submit() {
-        isShowingCodeNotice = false
         guard password == confirmPassword else {
             isError = true
             message = "两次输入的密码不一致。"

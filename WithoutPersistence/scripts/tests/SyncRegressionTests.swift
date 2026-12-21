@@ -5189,3 +5189,56 @@ final class PersonalFlightTests: XCTestCase {
         XCTAssertFalse(service.available)
     }
 }
+
+final class LocalPasswordRecoveryTests: XCTestCase {
+    @MainActor func testLocalRegistrationAndVerifiedRecovery() async throws {
+        let scope = DataOwnership.activeScope
+        let container = try ModelContainer(for: Schema(AppDataSchema.modelTypes),
+            configurations: [ModelConfiguration(isStoredInMemoryOnly: true)])
+        let context = ModelContext(container)
+        let auth = AuthViewModel()
+        auth.clearIsolatedTestSession()
+        let email = UUID().uuidString.lowercased() + "@example.invalid"
+        let original = UUID().uuidString
+        let replacement = UUID().uuidString
+        let accounts = RememberedLogins.load()
+        defer {
+            RememberedLogins.save(accounts)
+            auth.clearIsolatedTestSession()
+            DataOwnership.activateLocal(scope: scope)
+        }
+        XCTAssertNotNil(auth.login(email: "test@test.com", password: "123456", context: context))
+        XCTAssertNil(auth.register(email: email, salutation: "", phone: "5550100", password: original, context: context))
+        XCTAssertNil(auth.login(email: email, password: original, context: context))
+        auth.logout()
+        RememberedLogins.save([RememberedLogin(email: email, isCloud: false, usesBiometrics: true),
+                               RememberedLogin(email: email, isCloud: true, usesBiometrics: true)])
+        var prompts = 0
+        auth.testOwnerVerification = { prompts += 1; return true }
+        let tooShort = await auth.resetLocalPassword(email: email, newPassword: "x", context: context)
+        let unknown = await auth.resetLocalPassword(email: "absent@example.invalid", newPassword: replacement, context: context)
+        XCTAssertNotNil(tooShort)
+        XCTAssertNotNil(unknown)
+        XCTAssertEqual(prompts, 0)
+        for cancelled in [false, true] {
+            auth.testOwnerVerification = {
+                prompts += 1
+                if cancelled { throw CancellationError() }
+                return false
+            }
+            let failure = await auth.resetLocalPassword(email: email, newPassword: replacement, context: context)
+            XCTAssertNotNil(failure)
+            XCTAssertNotNil(auth.login(email: email, password: replacement, context: context))
+            XCTAssertNil(auth.login(email: email, password: original, context: context))
+            auth.logout()
+            XCTAssertTrue(RememberedLogins.load().allSatisfy(\.usesBiometrics))
+        }
+        auth.testOwnerVerification = { prompts += 1; return true }
+        let result = await auth.resetLocalPassword(email: email.uppercased(), newPassword: replacement, context: context)
+        XCTAssertNil(result)
+        XCTAssertEqual(prompts, 3)
+        XCTAssertEqual(RememberedLogins.load().map(\.usesBiometrics), [false, true])
+        XCTAssertNotNil(auth.login(email: email, password: original, context: context))
+        XCTAssertNil(auth.login(email: email, password: replacement, context: context))
+    }
+}
