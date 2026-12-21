@@ -82,6 +82,8 @@ struct FeedbackView: View {
             }
             Link("邮件反馈", destination: URL(string:"mailto:jason5101.wu@gmail.com")!)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .keyboardDoneToolbar()
         .disabled(busy)
         .navigationTitle("问题与建议")
         .toolbar { if guest { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } } }

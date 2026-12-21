@@ -133,7 +133,9 @@ private struct TicketDetail: View {
                     Button("保存并发布回复") { Task { await fetch(true) } }.disabled(reply.count>2000)
                 }
             }.disabled(!app.writable || !ready || state.busy)
-        }.navigationTitle("反馈详情").task { await fetch(false) }
+        }
+        .adminKeyboardDismissal()
+        .navigationTitle("反馈详情").task { await fetch(false) }
     }
     private func fetch(_ save: Bool) async {
         await state.run {

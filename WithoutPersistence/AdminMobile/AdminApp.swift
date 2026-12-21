@@ -117,6 +117,7 @@ private struct AdminRoot: View {
                     }
                 }
             }
+            .adminKeyboardDismissal()
             .navigationTitle("云盛应用管理")
         }
         .id(state.generation)
@@ -167,6 +168,7 @@ private struct UserDirectory: View {
                 }
             }
         }
+        .adminKeyboardDismissal()
         .navigationTitle(app.name)
         .searchable(text: $search, prompt: "按邮箱搜索")
         .onSubmit(of: .search) { Task { await load(at: 0, query: search) } }
@@ -213,6 +215,7 @@ private struct FlightBeanPolicyView: View {
             }
         }
         .disabled(state.busy)
+        .adminKeyboardDismissal()
         .navigationTitle("云豆设置")
         .task { await load() }
         .refreshable { await load() }
@@ -390,6 +393,7 @@ private struct GrantView: View {
                     Button("核对变更") { request = UUID(); confirmedDraft = draft }.disabled(!draft.valid)
                 }
             }
+            .adminKeyboardDismissal()
             .navigationTitle(confirmedDraft == nil ? "调整授权" : "确认授权调整")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
@@ -435,6 +439,7 @@ private struct ReleaseView: View {
                     }
                 }.disabled(!(4...500).contains(cleanReason.count))
             }
+            .adminKeyboardDismissal()
             .navigationTitle("释放设备占用").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
             .disabled(state.busy)
