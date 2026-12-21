@@ -23,7 +23,7 @@ struct PurchasePlansView: View {
                             .foregroundStyle(.orange)
                     }
                     Text("本地版一次买断；云端版按月或按年订阅，最多4台设备。")
-                    Text("本地版不含在线航班查询。")
+                    Text("本地版可自备飞友密钥手动查询，费用由个人飞友账户承担。")
                     Text("恢复购买仅恢复使用权，不恢复或同步本机业务资料。")
                         .font(.footnote).foregroundStyle(.secondary)
                     if !store.salesEnabled { Text("购买暂未开放，当前不会扣款。").foregroundStyle(.secondary) }

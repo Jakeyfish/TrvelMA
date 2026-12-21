@@ -243,13 +243,13 @@ enum VariFlightClientError: LocalizedError {
 
 enum VariFlightAPIKeyStore {
     private static let service = "com.yunshengtech.travelmanager.variflight"
-    private static let account = "api-key"
 
-    static func read() -> String? {
+
+    static func read(scope: String) -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
+            kSecAttrAccount as String: scope,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
@@ -259,17 +259,18 @@ enum VariFlightAPIKeyStore {
         return String(data: data, encoding: .utf8)
     }
 
-    static func save(_ key: String) throws {
+    static func save(_ key: String, scope: String) throws {
         let data = Data(key.utf8)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrAccount as String: scope
         ]
         let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {
             var insert = query
             insert[kSecValueData as String] = data
+            insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             let result = SecItemAdd(insert as CFDictionary, nil)
             guard result == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(result)) }
         } else if status != errSecSuccess {
@@ -277,17 +278,176 @@ enum VariFlightAPIKeyStore {
         }
     }
 
-    static func delete() {
+    static func delete(scope: String) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrAccount as String: scope
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
+    }
+}
+
+/// One instance per local login. Secrets never enter the cloud session or UserDefaults.
+@Observable final class PersonalFlightService {
+    let scope: String
+    private(set) var configured: Bool
+    private(set) var enabled: Bool
+    var confirm: Bool { didSet { defaults.set(confirm, forKey: prefix + "confirm") } }
+    private(set) var lastRequest: Date?
+    private var prefix: String { "flight.personal.\(scope)." }
+    private let defaults: UserDefaults
+    private let session: URLSession
+    private let readKey: () -> String?
+    private var cache: [String: (Date, [VariFlightLookupResult])] = [:]
+    private var generation = UUID()
+    private var active = true
+
+    init(scope: String, defaults: UserDefaults = .standard, session: URLSession? = nil,
+         credential: (() -> String?)? = nil) {
+        self.scope = scope
+        self.defaults = defaults
+        let load = credential ?? { VariFlightAPIKeyStore.read(scope: scope) }
+        self.readKey = load
+        let prefix = "flight.personal.\(scope)."
+        configured = load() != nil
+        enabled = defaults.object(forKey: prefix + "enabled") as? Bool ?? true
+        confirm = defaults.object(forKey: prefix + "confirm") as? Bool ?? true
+        lastRequest = defaults.object(forKey: prefix + "last") as? Date
+        self.session = session ?? URLSession(configuration: .ephemeral, delegate: FlightRedirectBlocker(), delegateQueue: nil)
+    }
+
+    var available: Bool { active && enabled && configured && scope.hasPrefix("local:") && scope == DataOwnership.activeScope }
+
+    func reset(retire: Bool = false) {
+        generation = UUID()
+        cache.removeAll()
+        if retire { active = false; session.invalidateAndCancel() }
+    }
+
+    func setEnabled(_ on: Bool) {
+        reset()
+        enabled = on
+        defaults.set(on, forKey: prefix + "enabled")
+    }
+
+    func save(_ key: String) throws {
+        guard active, DataOwnership.activeScope == scope else { throw CancellationError() }
+        try VariFlightAPIKeyStore.save(key, scope: scope)
+        configured = true
+        setEnabled(true)
+    }
+
+    func remove() throws {
+        try VariFlightAPIKeyStore.delete(scope: scope)
+        configured = false
+        reset()
+    }
+
+    func eraseAccount() throws {
+        try remove()
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    private func period(_ month: Bool, _ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        let base = "\(c.year ?? 0)-\(c.month ?? 0)"
+        return month ? base : base + "-\(c.day ?? 0)"
+    }
+
+    func count(month: Bool) -> Int {
+        guard let lastRequest, period(month, lastRequest) == period(month, .now) else { return 0 }
+        return defaults.integer(forKey: prefix + (month ? "month" : "day"))
+    }
+
+    private func recordAttempt() {
+        defaults.set(count(month: false) + 1, forKey: prefix + "day")
+        defaults.set(count(month: true) + 1, forKey: prefix + "month")
+        lastRequest = .now
+        defaults.set(lastRequest, forKey: prefix + "last")
+    }
+
+    func test(_ candidate: String) async throws {
+        let key = candidate.isEmpty ? readKey() ?? "" : candidate
+        let result = try await request(key: key, arguments: nil)
+        guard let tools = result["tools"] as? [[String: Any]],
+              tools.contains(where: { $0["name"] as? String == "searchFlightsByNumber" }) else {
+            throw VariFlightClientError.invalidResponse
+        }
+    }
+
+    func lookup(_ arguments: [String: String], refresh: Bool) async throws -> [VariFlightLookupResult] {
+        guard available, let key = readKey() else { throw VariFlightClientError.missingAPIKey }
+        let id = ["fnum", "date", "dep", "arr"].map { arguments[$0] ?? "" }.joined(separator: "|")
+        if !refresh, let hit = cache[id], Date().timeIntervalSince(hit.0) < 60 { return hit.1 }
+        let result = try await request(key: key, arguments: arguments)
+        let rows: [VariFlightLookupResult]
+        do { rows = try VariFlightClient().parseLookupResults(from: ["result": result]) }
+        catch { throw VariFlightClientError.flightNotFound }
+        cache = cache.filter { Date().timeIntervalSince($0.value.0) < 60 }
+        cache[id] = (.now, rows)
+        return rows
+    }
+
+    private func request(key: String, arguments: [String: String]?) async throws -> [String: Any] {
+        try Task.checkCancellation()
+        guard active, scope.hasPrefix("local:"), scope == DataOwnership.activeScope else { throw CancellationError() }
+        guard !key.isEmpty, key.utf8.count <= 1024, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
+            throw VariFlightClientError.requestFailed(AppLocalization.text("飞友 API 密钥无效，请检查设置。"))
+        }
+        let version = generation
+        var request = URLRequest(url: URL(string: "https://ai.variflight.com/servers/aviation/mcp")!,
+                                 cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.setValue(key, forHTTPHeaderField: "X-API-Key")
+        request.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("2025-03-26", forHTTPHeaderField: "MCP-Protocol-Version")
+        var body: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "tools/list"]
+        if let arguments {
+            body["method"] = "tools/call"
+            body["params"] = ["name": "searchFlightsByNumber", "arguments": arguments]
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        if arguments != nil { recordAttempt() }
+        let (data, response) = try await session.data(for: request)
+        try Task.checkCancellation()
+        guard version == generation, scope == DataOwnership.activeScope else { throw CancellationError() }
+        guard let http = response as? HTTPURLResponse else { throw VariFlightClientError.invalidResponse }
+        switch http.statusCode {
+        case 200..<300: break
+        case 401: throw VariFlightClientError.requestFailed(AppLocalization.text("飞友 API 密钥无效，请检查设置。"))
+        case 402, 403: throw VariFlightClientError.requestFailed(AppLocalization.text("飞友 API 余额不足或账户不可用，请检查控制台。"))
+        case 429: throw VariFlightClientError.requestFailed(AppLocalization.text("查询次数已达上限，请稍后再试。"))
+        default: throw VariFlightClientError.requestFailed(AppLocalization.text("飞友航班查询失败。"))
+        }
+        // Never surface provider response excerpts or echoed credentials.
+        guard let decoded = try? VariFlightClient().decodeMCPBody(data) else { throw VariFlightClientError.invalidResponse }
+        let events = decoded as? [Any] ?? [decoded]
+        guard let envelope = events.compactMap({ $0 as? [String: Any] }).first(where: { $0["id"] as? Int == 1 }),
+              let result = envelope["result"] as? [String: Any], result["isError"] as? Bool != true else {
+            throw VariFlightClientError.requestFailed(AppLocalization.text("请检查飞友密钥、权限和余额。"))
+        }
+        return result
+    }
+}
+
+private final class FlightRedirectBlocker: NSObject, URLSessionTaskDelegate {
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+        completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }
 
 struct VariFlightClient {
+    var personal: PersonalFlightService? = nil
     // OurAirports public-domain scheduled-service airport data, bundled locally
     // so route matching works offline and does not add provider API requests.
     private static let airportCodeCrosswalk: [AirportCodeCrosswalkAirport] = {
@@ -313,11 +473,6 @@ struct VariFlightClient {
         departureAirport: String? = nil,
         arrivalAirport: String? = nil
     ) async throws -> [VariFlightLookupResult] {
-        guard let cloudAccessToken else { throw VariFlightClientError.cloudEditionRequired }
-        guard !cloudAccessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw VariFlightClientError.missingCloudSession
-        }
-
         let flightNumber = flightNumber
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
@@ -334,6 +489,15 @@ struct VariFlightClient {
         var arguments: [String: String] = ["fnum": flightNumber, "date": dateFormatter.string(from: flightDate)]
         if let departureAirport = Self.normalizedAirportCode(departureAirport) { arguments["dep"] = departureAirport }
         if let arrivalAirport = Self.normalizedAirportCode(arrivalAirport) { arguments["arr"] = arrivalAirport }
+
+        if let personal {
+            guard cloudAccessToken == nil else { throw VariFlightClientError.missingCloudSession }
+            return try await personal.lookup(arguments, refresh: forceRefresh)
+        }
+        guard let cloudAccessToken else { throw VariFlightClientError.cloudEditionRequired }
+        guard !cloudAccessToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw VariFlightClientError.missingCloudSession
+        }
 
         let response = try await sendRPC(
             id: 1,
@@ -483,7 +647,7 @@ struct VariFlightClient {
             let connectionCodes = Set((initial + supplemental).flatMap { candidate in
                 Self.airportCodes(in: candidate.arrivalAirport).filter { $0 != airportHint.code }
             })
-            for connectionCode in connectionCodes.sorted() {
+            for connectionCode in connectionCodes.sorted().prefix(personal == nil ? connectionCodes.count : 1) {
                 supplemental += (try? await lookupCandidates(
                     flightNumber: flightNumber,
                     flightDate: flightDate,
@@ -686,7 +850,7 @@ struct VariFlightClient {
         return matches.filter { $0.length == longest }.reduce(into: Set<String>()) { $0.formUnion($1.codes) }
     }
 
-    private func decodeMCPBody(_ data: Data) throws -> Any {
+    fileprivate func decodeMCPBody(_ data: Data) throws -> Any {
         if let json = try? JSONSerialization.jsonObject(with: data) { return json }
         guard let text = String(data: data, encoding: .utf8) else { throw VariFlightClientError.invalidResponse }
 
@@ -725,7 +889,7 @@ struct VariFlightClient {
         events.append(json)
     }
 
-    private func parseLookupResults(from response: Any) throws -> [VariFlightLookupResult] {
+    fileprivate func parseLookupResults(from response: Any) throws -> [VariFlightLookupResult] {
         if let batch = response as? [Any] {
             let parsed = batch.flatMap { (try? parseLookupResults(from: $0)) ?? [] }
             guard !parsed.isEmpty else { throw VariFlightClientError.invalidResponse }

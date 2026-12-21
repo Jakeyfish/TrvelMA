@@ -32,13 +32,14 @@ def generate(root):
     output = '''import Foundation
 @MainActor final class FlightRaceAuth {
     var isCloudAccount = true
-    var canQueryFlights: Bool { isCloudAccount }
+    var canManuallyQueryFlights: Bool { isCloudAccount }
+    var personalFlights: PersonalFlightService? { nil }
     var cloudAccessToken: String? = "fixture-only"
     func refreshCloudAccessToken() async -> String? { cloudAccessToken }
 }
 @MainActor struct FlightRaceClient {
     static var handler: ((String) async throws -> [VariFlightLookupResult])?
-    func lookupCandidatesForTrip(flightNumber: String, flightDate: Date, serviceType: String, locationStart: String, locationEnd: String, cloudAccessToken: String?, forceRefresh: Bool = false) async throws -> [VariFlightLookupResult] {
+    func lookupCandidatesForTrip(flightNumber: String, flightDate: Date, serviceType: String, locationStart: String, locationEnd: String, cloudAccessToken: String?, forceRefresh: Bool = false, selectedFlight: VariFlightLookupResult? = nil) async throws -> [VariFlightLookupResult] {
         guard let handler = Self.handler else { throw URLError(.notConnectedToInternet) }
         return try await handler(flightNumber)
     }
@@ -69,7 +70,7 @@ def generate(root):
             'private var flightLookupContextKey:', 'private func lookupFlight()',
             'private func invalidateFlightSelection()', 'private func selectFlight(_ result:'
         ])
-        methods = methods.replace('VariFlightClient()', 'FlightRaceClient()').replace('VariFlightClient.', 'FlightRaceClient.').replace('FlightTimeZoneResolver', 'FlightRaceTimeZone')
+        methods = methods.replace('VariFlightClient(personal: personal)', 'FlightRaceClient()').replace('VariFlightClient()', 'FlightRaceClient()').replace('VariFlightClient.', 'FlightRaceClient.').replace('FlightTimeZoneResolver', 'FlightRaceTimeZone')
         if cloud:
             fields = '''
     var flightNumber = "UA1"

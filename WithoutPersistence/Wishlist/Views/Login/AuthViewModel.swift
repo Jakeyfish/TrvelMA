@@ -44,6 +44,11 @@ final class AuthViewModel {
         return entitlement.edition == .sync
     }
 
+    private(set) var personalFlights: PersonalFlightService?
+    var canManuallyQueryFlights: Bool {
+        isCloudAccount ? canQueryFlights : isLoggedIn && personalFlights?.available == true
+    }
+
     var canQueryFlights: Bool {
         canUseCurrentCloudEdition && (productEdition == .cloud || productEdition == .sync)
     }
@@ -400,6 +405,8 @@ final class AuthViewModel {
         } catch {
             return Self.localized("迁移本机资料失败，请返回后重试。")
         }
+        personalFlights?.reset(retire: true)
+        personalFlights = PersonalFlightService(scope: localScope)
         currentEmail = normalizedEmail
         currentSalutation = localAccount?.salutation ?? ""
         currentPhone = localAccount?.phone ?? ""
@@ -431,6 +438,8 @@ final class AuthViewModel {
             currentSalutation = response.user?.userMetadata?.salutation ?? ""
             currentPhone = response.user?.userMetadata?.phone ?? ""
             DataOwnership.activateCloud(email: currentEmail)
+            personalFlights?.reset(retire: true)
+            personalFlights = nil
             isCloudAccount = true
             isLoggedIn = true
             saveSession(for: currentEmail, salutation: currentSalutation, phone: currentPhone, isCloud: true)
@@ -536,6 +545,8 @@ final class AuthViewModel {
                 await Self.remoteLogout(accessToken: accessToken)
             }
         }
+        personalFlights?.reset(retire: true)
+        personalFlights = nil
         isLoggedIn = false
         currentEmail = ""
         currentSalutation = ""
@@ -617,6 +628,7 @@ final class AuthViewModel {
         guard !isCloudAccount else {
             throw SupabaseAuthClient.AuthError.message("当前登录的是云端账号。云端账号删除需要额外的安全服务配置，请勿误以为本次会删除云端账号或数据。")
         }
+        try personalFlights?.eraseAccount()
         let scope = DataOwnership.activeScope
         let customers = try context.fetch(FetchDescriptor<Custumer>(predicate: #Predicate { $0.ownerScope == scope }))
         let agencies = try context.fetch(FetchDescriptor<TravelAgency>(predicate: #Predicate { $0.ownerScope == scope }))
@@ -676,6 +688,7 @@ final class AuthViewModel {
             DataOwnership.activateCloud(email: currentEmail)
         } else {
             DataOwnership.activateLocal(email: currentEmail)
+            personalFlights = PersonalFlightService(scope: DataOwnership.activeScope)
         }
         isLoggedIn = true
     }

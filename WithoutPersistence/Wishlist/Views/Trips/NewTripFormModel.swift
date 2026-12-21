@@ -1082,6 +1082,7 @@ struct TripDeteilSection: View {
     @State private var selectedAddressIndex: Int?
     @State private var isLookingUpFlight = false
     @State private var flightLookupError: String?
+    @State private var confirmFlight = false
     @State private var flightLookupTask: Task<Void, Never>?
     @State private var flightTimeZoneTask: Task<Void, Never>?
     @State private var flightLookupResult: VariFlightLookupResult?
@@ -1234,8 +1235,10 @@ struct TripDeteilSection: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            if auth.canQueryFlights {
-                Button(action: lookupFlight) {
+            if auth.canManuallyQueryFlights {
+                Button {
+                    if auth.personalFlights?.confirm == true { confirmFlight = true } else { lookupFlight() }
+                } label: {
                     HStack(spacing: 8) {
                         if isLookingUpFlight { ProgressView().controlSize(.small) }
                         else { Image(systemName: "magnifyingglass") }
@@ -1244,9 +1247,10 @@ struct TripDeteilSection: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
+                .personalFlightConfirmation($confirmFlight, action: lookupFlight)
                 .disabled(isLookingUpFlight || formData.flightInfo.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } else {
-                Text("本地版可手动填写航班信息，并查看已保存的航班资料。")
+                PersonalFlightHint()
                     .font(.footnote).foregroundStyle(.secondary)
             }
 
@@ -1587,8 +1591,9 @@ struct TripDeteilSection: View {
     }
 
     private func lookupFlight() {
-        guard auth.canQueryFlights else {
-            flightLookupError = String(localized: "在线航班查询仅限云端版。", locale: AppLanguageSettings.currentLocale)
+        let personal = auth.personalFlights
+        guard auth.canManuallyQueryFlights else {
+            flightLookupError = (auth.isCloudAccount ? VariFlightClientError.cloudEditionRequired : .missingAPIKey).localizedDescription
             return
         }
         let normalizedNumber = formData.flightInfo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -1617,8 +1622,8 @@ struct TripDeteilSection: View {
                     cloudAccessToken = await auth.refreshCloudAccessToken() ?? auth.cloudAccessToken
                     guard cloudAccessToken != nil else { throw VariFlightClientError.missingCloudSession }
                 } else { cloudAccessToken = nil }
-                guard !Task.isCancelled, context == flightLookupContextKey else { return }
-                let candidates = try await VariFlightClient().lookupCandidatesForTrip(
+                guard personal === auth.personalFlights, !Task.isCancelled, context == flightLookupContextKey else { return }
+                let candidates = try await VariFlightClient(personal: personal).lookupCandidatesForTrip(
                     flightNumber: normalizedNumber,
                     flightDate: lookupDate,
                     serviceType: lookupService,
@@ -1626,7 +1631,7 @@ struct TripDeteilSection: View {
                     locationEnd: lookupEnd,
                     cloudAccessToken: cloudAccessToken
                 )
-                guard !Task.isCancelled, context == flightLookupContextKey else { return }
+                guard personal === auth.personalFlights, !Task.isCancelled, context == flightLookupContextKey else { return }
                 flightCandidates = candidates
                 if candidates.count == 1, let candidate = candidates.first,
                    !VariFlightClient.requiresExplicitFlightChoice(
@@ -1639,7 +1644,7 @@ struct TripDeteilSection: View {
                     isChoosingFlight = !candidates.isEmpty
                 }
             } catch {
-                guard !Task.isCancelled, context == flightLookupContextKey else { return }
+                guard personal === auth.personalFlights, !Task.isCancelled, context == flightLookupContextKey else { return }
                 flightLookupError = error.localizedDescription
             }
         }

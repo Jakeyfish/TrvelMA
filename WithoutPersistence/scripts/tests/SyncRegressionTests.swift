@@ -5108,3 +5108,84 @@ final class RememberedLoginTests: XCTestCase {
         XCTAssertEqual(RememberedLogins.load(defaults: defaults), [.init(email: cloud.email, isCloud: true), local])
     }
 }
+
+final class PersonalFlightTests: XCTestCase {
+    @MainActor func testPersonalSetupLookupRefreshAndAccountIsolation() async throws {
+        let old = DataOwnership.activeScope
+        let id = UUID().uuidString
+        let scope = DataOwnership.localScope(accountID: id)
+        let prefs = UserDefaults(suiteName: id)!
+        DataOwnership.activateLocal(scope: scope)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SyncFixtureProtocol.self]
+        let session = URLSession(configuration: config)
+        defer {
+            session.invalidateAndCancel()
+            prefs.removePersistentDomain(forName: id)
+            DataOwnership.activateLocal(scope: old)
+            SyncFixtureProtocol.handle = nil
+        }
+        let service = PersonalFlightService(scope: scope, defaults: prefs, session: session, credential: { "fixture" })
+        let client = VariFlightClient(personal: service)
+        var calls = 0
+        SyncFixtureProtocol.handle = { fixture in
+            let req = fixture.request
+            XCTAssertEqual(req.url?.absoluteString, "https://ai.variflight.com/servers/aviation/mcp")
+            XCTAssertEqual(req.value(forHTTPHeaderField: "X-API-Key"), "fixture")
+            XCTAssertNil(req.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertNil(req.value(forHTTPHeaderField: "apikey"))
+            var data = req.httpBody ?? Data()
+            if let stream = req.httpBodyStream { stream.open(); defer { stream.close() }
+                var bytes = [UInt8](repeating: 0, count: 4096)
+                let length = stream.read(&bytes, maxLength: bytes.count)
+                if length > 0 { data = Data(bytes.prefix(length)) }
+            }
+            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            calls += 1
+            if calls == 1 {
+                XCTAssertEqual(body?["method"] as? String, "tools/list")
+                XCTAssertNil(body?["params"])
+                fixture.respond(#"{"id":1,"result":{"tools":[{"name":"searchFlightsByNumber"}]}}"#)
+            } else {
+                XCTAssertEqual(body?["method"] as? String, "tools/call")
+                let params = body?["params"] as? [String:Any]
+                XCTAssertEqual(params?["name"] as? String, "searchFlightsByNumber")
+                let args = params?["arguments"] as? [String:String]
+                XCTAssertEqual(args?["fnum"], "UA1743")
+                XCTAssertEqual(args?.count, 2)
+                fixture.respond(#"data: {"id":1,"result":{"structuredContent":{"FlightCompany":"United","FlightDept":"IAH","FlightArr":"LAX","FlightDeptimePlanDate":"16:30","FlightArrtimePlanDate":"18:07"}}}"#)
+            }
+        }
+        try await service.test("fixture")
+        XCTAssertEqual(service.count(month: true), 0)
+        let date = Date()
+        for refresh in [false,false,true] {
+            let rows = try await client.lookupCandidatesForTrip(flightNumber: "ua1743", flightDate: date,
+                serviceType: "包车", locationStart: "Private address", locationEnd: "Customer", forceRefresh: refresh)
+            XCTAssertEqual(rows.count, 1)
+        }
+        XCTAssertEqual(calls, 3)
+        XCTAssertEqual(service.count(month: false), 2)
+        XCTAssertEqual(service.count(month: true), 2)
+        do { _ = try await client.lookupCandidates(flightNumber:"UA1743", flightDate:date, cloudAccessToken:"cloud"); XCTFail() }
+        catch VariFlightClientError.missingCloudSession {}
+        service.setEnabled(false)
+        XCTAssertFalse(service.available)
+        do { _ = try await client.lookupCandidates(flightNumber:"UA1743", flightDate:date); XCTFail() }
+        catch VariFlightClientError.missingAPIKey {}
+        service.setEnabled(true)
+        DataOwnership.activateLocal(scope: "local:other")
+        do { _ = try await client.lookupCandidates(flightNumber:"UA1743", flightDate:date); XCTFail() }
+        catch VariFlightClientError.missingAPIKey {}
+        XCTAssertEqual(calls, 3)
+        DataOwnership.activateLocal(scope: scope)
+        SyncFixtureProtocol.handle = { $0.respond("fixture", status: 401) }
+        do { try await service.test("fixture"); XCTFail() }
+        catch { XCTAssertFalse(error.localizedDescription.contains("fixture")) }
+        SyncFixtureProtocol.handle = { $0.respond(#"{"id":1,"result":{"tools":[]}}"#) }
+        do { try await service.test("fixture"); XCTFail() }
+        catch VariFlightClientError.invalidResponse {}
+        service.reset(retire: true)
+        XCTAssertFalse(service.available)
+    }
+}

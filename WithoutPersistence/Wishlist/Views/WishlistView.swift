@@ -965,6 +965,7 @@ private struct TripManagementCard: View {
     @State private var flightCandidates: [VariFlightLookupResult] = []
     @State private var isChoosingFlight = false
     @State private var flightLookupError: String?
+    @State private var confirmFlight = false
     @State private var departureTimeZoneLabel = ""
     @State private var arrivalTimeZoneLabel = ""
 
@@ -1102,19 +1103,21 @@ private struct TripManagementCard: View {
                         .accessibilityHint("查询并显示航班信息")
                         Button {
                             withAnimation(.easeInOut(duration: 0.2)) { isFlightExpanded = true }
-                            lookupFlight(forceRefresh: true)
+                            if auth.personalFlights?.confirm == true { confirmFlight = true } else { lookupFlight(forceRefresh: true) }
                         } label: {
                             Image(systemName: "arrow.clockwise")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                         }
                         .buttonStyle(.plain)
-                        .disabled(isLookingUpFlight || !auth.canQueryFlights)
+                        .disabled(isLookingUpFlight || !auth.canManuallyQueryFlights)
                         .accessibilityLabel("刷新航班信息")
+                        .personalFlightConfirmation($confirmFlight) { lookupFlight(forceRefresh: true) }
                     }
                     .padding(10)
 
                     if isFlightExpanded {
+                        if !auth.isCloudAccount && flightLookupResult == nil { PersonalFlightHint() }
                         flightDetails.padding(.horizontal, 12).padding(.bottom, 12)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
@@ -1238,8 +1241,9 @@ private struct TripManagementCard: View {
     }
 
     private func lookupFlight(forceRefresh: Bool = false) {
-        guard auth.canQueryFlights else {
-            flightLookupError = String(localized: "在线航班查询仅限云端版。", locale: AppLanguageSettings.currentLocale)
+        let personal = auth.personalFlights
+        guard auth.canManuallyQueryFlights else {
+            flightLookupError = (auth.isCloudAccount ? VariFlightClientError.cloudEditionRequired : .missingAPIKey).localizedDescription
             return
         }
         guard !isLookingUpFlight else { return }
@@ -1256,11 +1260,11 @@ private struct TripManagementCard: View {
                 } else {
                     cloudAccessToken = nil
                 }
-                guard requestContext == savedFlightDisplayContext else {
+                guard personal === auth.personalFlights, requestContext == savedFlightDisplayContext else {
                     isLookingUpFlight = false
                     return
                 }
-                let candidates = try await VariFlightClient().lookupCandidatesForTrip(
+                let candidates = try await VariFlightClient(personal: personal).lookupCandidatesForTrip(
                     flightNumber: booking.flightInfo,
                     flightDate: booking.flightDate,
                     serviceType: booking.serviceType,
@@ -1270,7 +1274,7 @@ private struct TripManagementCard: View {
                     forceRefresh: forceRefresh,
                     selectedFlight: flightLookupResult
                 )
-                guard requestContext == savedFlightDisplayContext else {
+                guard personal === auth.personalFlights, requestContext == savedFlightDisplayContext else {
                     isLookingUpFlight = false
                     return
                 }
@@ -1312,7 +1316,7 @@ private struct TripManagementCard: View {
             }
             return
         }
-        lookupFlight()
+        if auth.isCloudAccount { lookupFlight() }
     }
 
     private func selectFlight(_ result: VariFlightLookupResult) {
@@ -1745,6 +1749,7 @@ private struct TripBrowseView: View {
     @State private var flightCandidates: [VariFlightLookupResult] = []
     @State private var isChoosingFlight = false
     @State private var flightLookupError: String?
+    @State private var confirmFlight = false
     @State private var departureTimeZoneLabel = ""
     @State private var arrivalTimeZoneLabel = ""
     @State private var errorMessage: String?
@@ -1906,17 +1911,19 @@ private struct TripBrowseView: View {
                                 .buttonStyle(.plain)
                                 Button {
                                     withAnimation(.easeInOut(duration: 0.2)) { isFlightExpanded = true }
-                                    lookupFlight(forceRefresh: true)
+                                    if auth.personalFlights?.confirm == true { confirmFlight = true } else { lookupFlight(forceRefresh: true) }
                                 } label: {
                                     Image(systemName: "arrow.clockwise")
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(Color.accentColor)
                                 }
                                 .buttonStyle(.plain)
-                                .disabled(isLookingUpFlight || !auth.canQueryFlights)
+                                .disabled(isLookingUpFlight || !auth.canManuallyQueryFlights)
                                 .accessibilityLabel("刷新航班信息")
+                                .personalFlightConfirmation($confirmFlight) { lookupFlight(forceRefresh: true) }
                             }
                             if isFlightExpanded {
+                                if !auth.isCloudAccount && flightLookupResult == nil { PersonalFlightHint() }
                                 FlightInformationPanel(
                                     flightNumber: booking.flightInfo,
                                     flightDate: booking.flightDate,
@@ -2161,8 +2168,9 @@ private struct TripBrowseView: View {
     }
 
     private func lookupFlight(forceRefresh: Bool = false) {
-        guard auth.canQueryFlights else {
-            flightLookupError = String(localized: "在线航班查询仅限云端版。", locale: AppLanguageSettings.currentLocale)
+        let personal = auth.personalFlights
+        guard auth.canManuallyQueryFlights else {
+            flightLookupError = (auth.isCloudAccount ? VariFlightClientError.cloudEditionRequired : .missingAPIKey).localizedDescription
             return
         }
         guard !isLookingUpFlight else { return }
@@ -2180,11 +2188,11 @@ private struct TripBrowseView: View {
                 } else {
                     cloudAccessToken = nil
                 }
-                guard requestContext == savedFlightDisplayContext else {
+                guard personal === auth.personalFlights, requestContext == savedFlightDisplayContext else {
                     isLookingUpFlight = false
                     return
                 }
-                let candidates = try await VariFlightClient().lookupCandidatesForTrip(
+                let candidates = try await VariFlightClient(personal: personal).lookupCandidatesForTrip(
                     flightNumber: booking.flightInfo,
                     flightDate: booking.flightDate,
                     serviceType: booking.serviceType,
@@ -2194,7 +2202,7 @@ private struct TripBrowseView: View {
                     forceRefresh: forceRefresh,
                     selectedFlight: flightLookupResult
                 )
-                guard requestContext == savedFlightDisplayContext else {
+                guard personal === auth.personalFlights, requestContext == savedFlightDisplayContext else {
                     isLookingUpFlight = false
                     return
                 }
@@ -2228,7 +2236,7 @@ private struct TripBrowseView: View {
                 locationStart: booking.locationStart,
                 locationEnd: booking.locationEnd
               ) else {
-            lookupFlight()
+            if auth.isCloudAccount { lookupFlight() }
             return
         }
         flightLookupResult = saved.selected

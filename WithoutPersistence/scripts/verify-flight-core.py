@@ -13,7 +13,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / "Wishlist/Models/VariFlightClient.swift").read_text()
 models = source[source.index("struct VariFlightLookupResult:"):source.index("struct FlightCandidatePicker:")]
-methods = source[source.index("    static func candidateMatchesTripRoute("):source.index("    private func decodeMCPBody(")]
+methods = source[source.index("    static func candidateMatchesTripRoute("):source.index("    fileprivate func decodeMCPBody(")]
 # Expose internal pure helpers only in this temporary test compilation.
 methods = methods.replace("private static func", "static func")
 resource = json.dumps(str(root / "Wishlist/Resources/AirportCodeCrosswalk.json"))
