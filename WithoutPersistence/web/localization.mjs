@@ -1,4 +1,10 @@
 export const translations = {
+    "不关联云端账号。持查询码者可查看或删除这条反馈。": {"zh-Hans": "不关联云端账号。持查询码者可查看或删除这条反馈。", "zh-Hant": "不關聯雲端帳號。持查詢碼者可查看或刪除此意見。", "en": "Not linked to a cloud account. Anyone with the code can view or delete this feedback.", "es": "Sin vincular a una cuenta en la nube. Quien tenga el código puede ver o eliminar este comentario.", "ja": "クラウドアカウントには紐づきません。照会コードを持つ人はこの投稿を閲覧・削除できます。", "ko": "클라우드 계정에 연결되지 않습니다. 코드가 있는 사람은 이 문의를 보거나 삭제할 수 있습니다."},
+    "反馈将关联当前云端账号。": {"zh-Hans": "反馈将关联当前云端账号。", "zh-Hant": "意見將關聯目前的雲端帳號。", "en": "Linked to your current cloud account.", "es": "Se vinculará a tu cuenta en la nube actual.", "ja": "現在のクラウドアカウントに紐づきます。", "ko": "현재 클라우드 계정에 연결됩니다."},
+    "删除这条反馈": {"zh-Hans": "删除这条反馈", "zh-Hant": "刪除此意見", "en": "Delete this feedback", "es": "Eliminar este comentario", "ja": "この投稿を削除", "ko": "이 문의 삭제"},
+    "反馈、截图和回复将一并删除，无法恢复。": {"zh-Hans": "反馈、截图和回复将一并删除，无法恢复。", "zh-Hant": "意見、截圖和回覆將一併刪除，無法復原。", "en": "This permanently deletes the feedback, screenshot and replies.", "es": "Se eliminarán el comentario, la captura y las respuestas de forma irreversible.", "ja": "投稿、画像、返信がすべて削除され、復元できません。", "ko": "문의와 스크린샷, 답변이 모두 삭제되며 복구할 수 없습니다."},
+    "反馈已删除": {"zh-Hans": "反馈已删除", "zh-Hant": "意見已刪除", "en": "Feedback deleted", "es": "Comentario eliminado", "ja": "削除しました", "ko": "문의가 삭제되었습니다"},
+    "未找到反馈，请重新查询": {"zh-Hans": "未找到反馈，请重新查询", "zh-Hant": "找不到意見，請重新查詢", "en": "Feedback not found. Check again.", "es": "No se encontró el comentario. Vuelve a consultar.", "ja": "投稿が見つかりません。再度照会してください。", "ko": "문의를 찾을 수 없습니다. 다시 확인하세요."},
     "问题与建议": {"zh-Hans": "问题与建议", "zh-Hant": "問題與建議", "en": "Feedback", "es": "Comentarios", "ja": "お問い合わせ・ご意見", "ko": "문의 및 제안"},
     "分类": {"zh-Hans": "分类", "zh-Hant": "分類", "en": "Category", "es": "Categoría", "ja": "カテゴリー", "ko": "분류"},
     "功能异常": {"zh-Hans": "功能异常", "zh-Hant": "功能異常", "en": "Bug", "es": "Error", "ja": "不具合", "ko": "기능 오류"},

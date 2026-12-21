@@ -3579,7 +3579,7 @@ function openCustomerFeedback() {
   const userID = state.user?.id;
   const generation = workspaceGeneration;
   const t = key => escapeHTML(ui(key));
-  const details = `Web · ${navigator.platform} · ${navigator.userAgent}`.slice(0,180);
+  const details = `Web · ${navigator.platform || 'browser'}`.slice(0,80);
   const box = document.createElement('dialog');
   box.className = "feedback-box";
   const types = {bug:'功能异常',account:'账号登录',billing:'购买与订阅',idea:'功能建议',other:'其他'};
@@ -3589,6 +3589,8 @@ function openCustomerFeedback() {
     <label>${t('添加截图')}<input type="file" accept="image/png,image/jpeg,image/webp"></label>
     <button class="button" hidden data-remove>${t('移除截图')}</button>
     <small>${t('请遮挡隐私信息。提交时附带以下设备信息。')}<br>${escapeHTML(details)}</small>
+    <small>${userID ? t('反馈将关联当前云端账号。')+escapeHTML(state.user.email||'') : t('不关联云端账号。持查询码者可查看或删除这条反馈。')}
+    <a href="./privacy.html" target="_blank" rel="noopener noreferrer">${t('隐私政策')}</a></small>
     <button class="button primary" data-send>${t('提交反馈')}</button> <a href="mailto:jason5101.wu@gmail.com">${t('邮件反馈')}</a>
     <p role="status"></p><h3>${t('我的反馈')}</h3>
     ${userID?'':`<label>${t('请保存私密查询码，凭码查看回复，勿分享。')}<input data-code autocomplete="off" placeholder="${t('私密查询码')}"></label>`}
@@ -3602,7 +3604,7 @@ function openCustomerFeedback() {
   if (code) code.oninput = () => { find('[data-results]').replaceChildren(); status.textContent=''; };
   file.onchange = () => { find('[data-remove]').hidden = !file.files.length; };
   find('[data-remove]').onclick = () => { file.value=''; file.onchange(); };
-  async function run(send=false,offset=0) {
+  async function run(send=false,offset=0,deleting=null) {
     if (busy) return;
     if (send && !text.value.trim()) { status.textContent=ui('请描述问题或建议'); return; }
     if (!send && code && !/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(code.value.trim())) {
@@ -3613,7 +3615,7 @@ function openCustomerFeedback() {
     controls.forEach(c=>c.disabled=true);
     status.textContent=ui('正在处理…');
     try {
-      const params = {p_offset:offset};
+      const params = deleting ? {p_id:deleting.id} : {p_offset:offset};
       if (code) params.p_receipt=send?key:code.value.trim();
       if (send) {
         try { params.p_photo=await feedbackPhoto(file.files[0]); }
@@ -3628,10 +3630,17 @@ function openCustomerFeedback() {
       }
       const valid=()=>box.open && state.user?.id===userID && workspaceGeneration===generation;
       if (!valid()) return box.close();
-      const response=await networkFetch(`${SUPABASE_URL}/rest/v1/rpc/customer_feedback`,{method:'POST',headers,body:JSON.stringify(params)});
+      const response=await networkFetch(`${SUPABASE_URL}/rest/v1/rpc/${deleting?"delete_own_feedback":"customer_feedback"}`,{method:'POST',headers,body:JSON.stringify(params)});
       if (!response.ok) throw Error();
       const rows=await response.json();
       if (!valid()) return box.close();
+      if (deleting) {
+        if (typeof rows!=='boolean') throw Error();
+        deleting.article.remove();
+        if(code) code.value='';
+        status.textContent=ui(rows?'反馈已删除':'未找到反馈，请重新查询');
+        return;
+      }
       if (send) {
         if (code) code.value=key;
         id=crypto.randomUUID(); key=crypto.randomUUID(); text.value=''; file.value=''; file.onchange();
@@ -3640,6 +3649,17 @@ function openCustomerFeedback() {
       const labels={open:'待处理',processing:'处理中',resolved:'已解决'};
       find('[data-results]').innerHTML=rows.map(r=>`<article><b>${t(labels[r.status])} · ${escapeHTML(r.created.slice(0,10))}</b><p>${escapeHTML(r.body)}</p>
         ${r.replies.map(a=>`<p><b>${t('客服回复')}</b> · ${escapeHTML(a.created.slice(0,10))}<br>${escapeHTML(a.body)}</p>`).join('')}</article>`).join('');
+      find('[data-results]').querySelectorAll('article').forEach((article,i)=>{
+        const remove=document.createElement('button');
+        remove.className='button danger';
+        remove.textContent=ui('删除这条反馈');
+        remove.onclick=()=>{
+          if (window.confirm(ui('反馈、截图和回复将一并删除，无法恢复。')+'\n'+rows[i].body.slice(0,60))) {
+            void run(false,offset,{id:rows[i].id,article});
+          }
+        };
+        article.append(remove);
+      });
       for (const delta of [-25,25]) {
         if (delta<0 ? !offset : rows.length<25) continue;
         const button=document.createElement('button');

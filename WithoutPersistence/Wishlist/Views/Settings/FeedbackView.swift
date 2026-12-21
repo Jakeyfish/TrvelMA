@@ -19,6 +19,8 @@ struct FeedbackView: View {
     @State private var lastCode = ""
     @State private var receipt = UUID()
     @State private var requestID = UUID()
+    @State private var pendingDeletion: FeedbackItem?
+    @State private var privacy = false
     @State private var photo: PhotosPickerItem?
     @State private var jpeg: Data?
     @State private var busy = false
@@ -52,6 +54,9 @@ struct FeedbackView: View {
                     PhotosPicker(selection: $photo, matching: .images) { Label("添加截图", systemImage: "photo") }
                 }
                 Text("请遮挡隐私信息。提交时附带以下设备信息。").font(.footnote)
+                Text(anonymous ? LocalizedStringKey("不关联云端账号。持查询码者可查看或删除这条反馈。") : LocalizedStringKey("反馈将关联当前云端账号。")).font(.footnote)
+                if !anonymous { Text(verbatim: auth.currentEmail).font(.caption) }
+                Button("隐私政策") { privacy = true }
                 Text(verbatim: details).font(.caption).foregroundStyle(.secondary)
                 Button("提交反馈") { Task { await send(submit: true) } }
                     .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.count > 2000)
@@ -61,8 +66,12 @@ struct FeedbackView: View {
             Section("我的反馈") {
                 if anonymous {
                     Text("请保存私密查询码，凭码查看回复，勿分享。").font(.footnote)
-                    TextField("私密查询码", text: $code).autocorrectionDisabled().textInputAutocapitalization(.never)
-                    Button("复制查询码") { UIPasteboard.general.string = code }.disabled(code.isEmpty)
+                    TextField("私密查询码", text: $code).privacySensitive().autocorrectionDisabled().textInputAutocapitalization(.never)
+                    Button("复制查询码") {
+                        UIPasteboard.general.setItems([["public.utf8-plain-text": code]], options: [
+                            .expirationDate: Date().addingTimeInterval(300)
+                        ])
+                    }.disabled(code.isEmpty)
                 }
                 Button("查询进度") { Task { await send() } }
                 ForEach(items) { item in
@@ -76,6 +85,8 @@ struct FeedbackView: View {
                             Text(verbatim: item.replies[i].body)
                         }
                     }.textSelection(.enabled)
+                    Button("删除这条反馈", role: .destructive) { pendingDeletion = item }
+                        .buttonStyle(.borderless)
                 }
                 if offset > 0 { Button("上一页") { Task { await send(page: offset-25) } } }
                 if items.count == 25 { Button("下一页") { Task { await send(page: offset+25) } } }
@@ -87,6 +98,16 @@ struct FeedbackView: View {
         .disabled(busy)
         .navigationTitle("问题与建议")
         .toolbar { if guest { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } } }
+        .sheet(isPresented: $privacy) { PrivacyPolicyView() }
+        .alert("删除这条反馈", isPresented: Binding(
+            get: { pendingDeletion != nil },
+            set: { if !$0 { pendingDeletion = nil } }
+        ), presenting: pendingDeletion) { item in
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) { Task { await send(deleting: item.id) } }
+        } message: { item in
+            Text(verbatim: String(item.body.prefix(60)) + "\n" + AppLocalization.text("反馈、截图和回复将一并删除，无法恢复。"))
+        }
         .task { if !anonymous { await send() } }
         .onChange(of: code) { _, newCode in
             if newCode != lastCode { items = [] }
@@ -109,12 +130,14 @@ struct FeedbackView: View {
         }
     }
 
-    private func send(submit: Bool = false, page: Int = 0) async {
+    private func send(submit: Bool = false, page: Int = 0, deleting: String? = nil) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
         var args = ["p_offset": String(page)]
-        var req = URLRequest(url: SupabaseAuthClient.endpoint(path: "/rest/v1/rpc/customer_feedback"))
+        if let deleting { args = ["p_id": deleting] }
+        let endpoint = deleting == nil ? "customer_feedback" : "delete_own_feedback"
+        var req = URLRequest(url: SupabaseAuthClient.endpoint(path: "/rest/v1/rpc/\(endpoint)"))
         req.httpMethod = "POST"
         req.timeoutInterval = 25
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -149,6 +172,13 @@ struct FeedbackView: View {
             }
             guard scope == DataOwnership.activeScope else { dismiss(); return }
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            if let deleting {
+                let removed = try JSONDecoder().decode(Bool.self, from: data)
+                items.removeAll { $0.id == deleting }
+                if anonymous { code = ""; lastCode = "" }
+                notice = removed ? "反馈已删除" : "未找到反馈，请重新查询"
+                return
+            }
             items = try JSONDecoder().decode([FeedbackItem].self, from: data)
             lastCode = submit ? receipt.uuidString : code
             offset = page

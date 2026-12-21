@@ -23,6 +23,10 @@ app={id:'trvelma-production',permission:'write'};applications=[app];user={email:
 let ticket,key;
 window.fake=async(url,options)=>{
  const p=JSON.parse(options.body);
+ if(url.endsWith('/delete_own_feedback')){
+  if(!key||p.p_receipt!==key||p.p_id!==ticket.id||options.headers.Authorization)throw Error('identity');
+  ticket=null;return Response.json(true);
+ }
  if(url.endsWith('/customer_feedback')){
   if(p.p_id){
    if(!p.p_receipt||options.headers.Authorization) throw Error('wrong guest identity');
@@ -46,7 +50,7 @@ const wait=()=>new Promise(r=>setTimeout(r,60));
  c('[data-action=customer-feedback]').click();
  c('textarea').value='<img src=x> test';
  c('[data-send]').click();await wait();
- if(!key||c('[data-code]').value!==key)throw Error('receipt '+key+' '+c('[role=status]').textContent+' '+c('[data-code]').value);
+ if(!key||c('[data-code]').value!==key)throw Error('receipt');
  const a=await frame('/admin/');
  await wait();if(!a('[data-ticket]')) throw Error(a('body').innerText); a('[data-ticket]').click();await wait();
  if(a('#feedback-reply img'))throw Error('unsafe ticket');
@@ -54,6 +58,13 @@ const wait=()=>new Promise(r=>setTimeout(r,60));
  a('#feedback-reply').requestSubmit();await wait();
  c('[data-read]').click();await wait();
  if(ticket.status!=='resolved'||!c('[data-results]').textContent.includes('<b>reply</b>')||c('[data-results] img')) throw Error('reply');
+ const win=c('body').ownerDocument.defaultView;
+ win.confirm=()=>false;
+ c('article button').click();await wait();
+ if(!ticket)throw Error('cancel delete');
+ win.confirm=()=>true;
+ c('article button').click();await wait();
+ if(ticket||c('article')||c('[data-code]').value) throw Error('delete');
  result.innerText='PASSED';
 })().catch(e=>result.innerText=e.stack);
 </script></body>""")

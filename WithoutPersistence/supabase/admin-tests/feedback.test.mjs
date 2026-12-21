@@ -81,6 +81,26 @@ test('private receipt, account isolation, MFA, reply, queue and idempotency',asy
  assert.equal(await query("(select count(*)::int from admin_private.feedback_devices)"),0);
  assert.equal(await query("(select count(*)::int from admin_private.audit where action='feedback_update')"),1);
  await db.exec("set role authenticated");
+ await t.test('disabling one device drops only its pending notifications and re-enabling does not replay them',async()=>{
+  await claims();
+  const register=(letter,enabled)=>query(`admin_feedback_device(${app},repeat('${letter}',64),${enabled?'true':'null'})`);
+  await register('a',true);
+  await register('b',true);
+  const feedback=async()=>{
+   await claims(ids.ordinary);
+   await query("customer_feedback(null,gen_random_uuid(),'other','notification check')");
+   await claims();
+  };
+  await feedback();
+  await register('a',false);
+  await feedback();
+  await register('a',true);
+  await feedback();
+  await db.exec('set role service_role');
+  const deliveries=await query('feedback_delivery()');
+  assert.deepEqual(deliveries.map(job=>job.token[0]).sort(),['a','b','b','b']);
+  await db.exec('set role authenticated');
+ });
  await claims(ids.other);
  for(let i=0;i<10;i++)await query("customer_feedback(null,gen_random_uuid(),'bug','test')");
  await assert.rejects(query("customer_feedback(null,gen_random_uuid(),'bug','limit')"),/FEEDBACK_LIMIT/);
