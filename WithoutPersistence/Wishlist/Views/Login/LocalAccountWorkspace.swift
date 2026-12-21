@@ -136,6 +136,7 @@ private struct LocalAccountArchiveView: View {
                     if needsPurchase && BillingReleaseConfiguration.plansVisible {
                         Button("版本与购买") { NotificationCenter.default.post(name: .requestPurchasePlans, object: nil) }.disabled(busy)
                     }
+                    NavigationLink("问题与建议") { FeedbackView() }
                     Button("退出登录") { auth.logout() }.disabled(busy)
                 }
                 ForEach(sections, id: \.0) { section in
