@@ -2460,7 +2460,15 @@ function openAgencyForm(agency = null) {
       <div class="customer-category-picker">
         ${[["agency", "旅行社"], ["intermediary", "中介"]].map(([kind, label]) => {
           const selected = (agency?.partner_kind || "agency") === kind;
-          return `<label class="customer-category-option ${selected ? "selected" : ""}"><input type="radio" name="partner_kind" value="${kind}" ${selected ? "checked" : ""}><span>${escapeHTML(ui(label))}</span></label>`;
+          const icon = kind === "agency"
+            ? '<path d="M2 21h20M4 21V8h6V3h10v18M10 8v13M7 12v1m0 3v1M14 7h2m-2 4h2m-2 4h2m-2 6v-2h2v2"/>'
+            : '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0ZM16 5a4 4 0 0 1 0 7m2 3q4 1 4 6h-3"/>';
+          return `<label class="customer-category-option partner-card ${selected ? "selected" : ""}">
+            <input type="radio" name="partner_kind" value="${kind}" ${selected ? "checked" : ""}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>
+            <span>${escapeHTML(ui(label))}</span>
+            <svg class="partner-check" aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="9" fill="currentColor"/><path d="m5 9 3 3 5-6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+          </label>`;
         }).join("")}
       </div>
     </fieldset>

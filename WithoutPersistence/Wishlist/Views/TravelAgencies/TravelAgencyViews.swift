@@ -326,13 +326,13 @@ private struct TravelAgencyEditView: View {
 
     var body: some View {
         Form {
+            Section("合作方类型") {
+                PartnerKindCards(selection: $partnerKind)
+                    .disabled(agency != nil)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
             Section {
-                Picker("合作方类型", selection: $partnerKind) {
-                    Text("旅行社").tag("agency")
-                    Text("中介").tag("intermediary")
-                }
-                .pickerStyle(.segmented)
-                .disabled(agency != nil)
                 if partnerKind == "agency" {
                     requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $agencyCode)
                         .textInputAutocapitalization(.characters)
@@ -420,5 +420,51 @@ private struct TravelAgencyEditView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+struct PartnerKindCards: View {
+    @Binding var selection: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            card("agency", "旅行社", "building.2")
+            card("intermediary", "中介", "person.2")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func card(_ value: String, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        let selected = selection == value
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        return Button {
+            selection = value
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                Text(title).font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if selected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+            .overlay(shape.fill(Color.accentColor.opacity(selected ? 0.09 : 0)))
+            .overlay(shape.strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3),
+                                        lineWidth: selected ? 1.5 : 1))
+            .contentShape(shape)
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -238,13 +238,13 @@ private struct CloudTravelAgencyEditor: View {
 
     var body: some View {
         Form {
+            Section("合作方类型") {
+                PartnerKindCards(selection: $partnerKind)
+                    .disabled(agency != nil)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
             Section {
-                Picker("合作方类型", selection: $partnerKind) {
-                    Text("旅行社").tag("agency")
-                    Text("中介").tag("intermediary")
-                }
-                .pickerStyle(.segmented)
-                .disabled(agency != nil)
                 if partnerKind == "agency" {
                     requiredField("旅行社代码", placeholder: "请输入旅行社代码", text: $code)
                         .textInputAutocapitalization(.characters)
